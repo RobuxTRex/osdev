@@ -22,7 +22,7 @@ detect_pci:
     ret
 
 no_pci:
-    mov ah, 0
+    mov ah, 1
     ret
 
 %endif
