@@ -1,13 +1,14 @@
 %ifndef COMPATIBLE_ASM
 %define COMPATIBLE_ASM
 
-%include "cpu/cpuid.asm"
 %include "log.asm"
+%include "cpu/cpuid.asm"
+;%include "devices/pci.asm"
 
 section .data
     cpuid_error: 
         db "Your CPU is unsupported because of a lack of CPUID support!", 0
-    
+
     cpuid_length: equ $ - cpuid_error - 1
 
 ;
