@@ -7,6 +7,12 @@ jmp main
 %include "log.asm"
 %include "cpu/a20.asm"
 
+section .data
+    init_message: 
+        db "Performing basic initialization...", 0
+        
+    init_message_len: equ $ - init_message - 1
+
 main:
     ; ensure registers are stable
     xor     ax, ax
@@ -15,8 +21,8 @@ main:
 
     ; print initialization string
     call    newline
-    mov     cx, init_string_len
-    mov     bp, init_string
+    mov     cx, init_message_len
+    mov     bp, init_message
     add     dh, 1                   ; increment column by one to separate from BIOS text
     call    print
 
@@ -37,7 +43,3 @@ main:
     hlt
     jmp .hang
 
-init_string: 
-    db "Performing basic initialization...", 0
-    
-init_string_len: equ $ - init_string - 1
