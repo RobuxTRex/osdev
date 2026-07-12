@@ -1,6 +1,8 @@
 %ifndef LOG_ASM
 %define LOG_ASM
 
+%include "devices/serial.asm"
+
 ;
 ; calls 10h 03h interrupt to get current page column info,
 ; acting as a newline
@@ -36,11 +38,43 @@ set_cursor:
 print:
     cli    
 
+    push ds
+    push es
+    pop  ds              ; ds = es, so DS:SI now matches ES:BP
+    mov  si, bp
+    call serial_write_string
+    pop  ds              ; restore caller's ds
+
     ; write string
     mov     ah, 0x13                ; AH = 19 -> write string function (10h)
     mov     al, 0x01                ; AL = 1 -> write mode
     xor     bh, bh                  ; BH = 0 -> default page
     mov     bl, 0x0F                ; BL = 15 -> white foreground, black background
+    int     10h
+    jc      error                   ; jump to error loop if write fails
+
+    add     dh, 1                   ; add 1 to the current column
+    call    set_cursor              ; set the new cursor position
+
+    sti
+    ret
+
+; calls 10h 13h interrupt to print yellow text to the screen.
+; before calling, the following registers MUST be set:
+; * CX -> length of string to print
+; * ES:BP -> location of string to print
+; * DH, DL -> page number; call newline routine for newline
+;
+; hangs on write error
+;
+warn:
+    cli    
+
+    ; write string
+    mov     ah, 0x13                ; AH = 19 -> write string function (10h)
+    mov     al, 0x01                ; AL = 1 -> write mode
+    xor     bh, bh                  ; BH = 0 -> default page
+    mov     bl, 0x0E                ; BL = 15 -> yellow foreground, black background
     int     10h
     jc      error                   ; jump to error loop if write fails
 

@@ -2,7 +2,10 @@ all: build link
 debug: builddebug link
 
 run: all
-	qemu-system-i386 -fda target/os.img -display sdl
+	qemu-system-i386 \
+		-fda target/os.img \
+		-serial stdio \
+		-display sdl
 
 rundebug: debug
 	qemu-system-i386 -fda target/os.img -display sdl

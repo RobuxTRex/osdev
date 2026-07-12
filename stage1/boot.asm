@@ -27,9 +27,10 @@ main:
     int 0x13                ; BIOS disk read interrupt
     jc read_error           ; called if carry flag is set -> error
     
-    ;sti                     ; re-enable hardware interrupts
+    ;sti                    ; re-enable hardware interrupts
 
     ; jump to loader at physical address 0x0000:0x8000
+    mov dx, [boot_drive]      ; preserve boot drive      
     jmp 0x0000:0x8000
 
 read_error:

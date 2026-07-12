@@ -6,18 +6,27 @@ jmp main
 %include "compatible.asm"
 %include "log.asm"
 %include "cpu/a20.asm"
+%include "devices/serial.asm"
 
 section .data
     init_message: 
-        db "Performing basic initialization...", 0
+        db "Performing basic initialization..."
         
-    init_message_len: equ $ - init_message - 1
+    init_message_len: equ $ - init_message
+
+    boot_drive: db 0
 
 main:
-    ; ensure registers are stable
+    ; cache boot_drive
+    mov     [boot_drive], dx
+
+    ; ensure registers are usable
     xor     ax, ax
     mov     ds, ax
     mov     es, ax
+
+    ; initialize serial devices
+    call serial_init
 
     ; print initialization string
     call    newline

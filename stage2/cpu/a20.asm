@@ -6,9 +6,9 @@
 
 section .data
     a20_unactivated_error: 
-        db "The bootloader was unable to active the A20 line!", 0
+        db "The bootloader was unable to active the A20 line!"
 
-    a20_unactivated_length: equ $ - a20_unactivated_error - 1
+    a20_unactivated_length: equ $ - a20_unactivated_error
 
 ;	out:
 ;		ax - state (0 - disabled, 1 - enabled)
