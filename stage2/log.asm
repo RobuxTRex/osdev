@@ -40,10 +40,10 @@ print:
 
     push ds
     push es
-    pop  ds              ; ds = es, so DS:SI now matches ES:BP
+    pop  ds                         ; ds = es, so DS:SI now matches ES:BP
     mov  si, bp
     call serial_write_string
-    pop  ds              ; restore caller's ds
+    pop  ds                         ; restore caller's ds
 
     ; write string
     mov     ah, 0x13                ; AH = 19 -> write string function (10h)

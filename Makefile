@@ -1,14 +1,21 @@
 all: build link
 debug: builddebug link
 
+# replace line 2 with -fda target/os.img to boot from floppy
+# append -S to not start guest until gdb says so
 run: all
 	qemu-system-i386 \
-		-fda target/os.img \
+		-drive file=target/os.img,format=raw \
 		-serial stdio \
-		-display sdl
+		-display sdl \
+		-s
 
 rundebug: debug
-	qemu-system-i386 -fda target/os.img -display sdl
+	qemu-system-i386 \
+		-drive file=target/os.img,format=raw \
+		-serial stdio \
+		-display sdl \
+		-s -S
 
 build:
 	nasm -f bin stage1/boot.asm -o target/first.bin

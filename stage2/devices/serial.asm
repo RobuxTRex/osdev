@@ -14,21 +14,6 @@
     in al, dx
 %endmacro
 
-%macro SERIAL_PRINT 1
-    section .rodata
-%%str:
-    db %1, 0x0D, 0x0A 0 ; inserts newline and null terminator
-
-    section .text
-    mov si, %%str
-    call serial_write_string
-%endmacro
-
-%macro SERIAL_CHAR 1
-    mov al, %1
-    call serial_write_char
-%endmacro
-
 ;
 ; serial_init: initializes the serial device on COM1 if connected.
 ;

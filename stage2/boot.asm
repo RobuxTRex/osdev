@@ -10,7 +10,7 @@ jmp main
 
 section .data
     init_message: 
-        db "Performing basic initialization..."
+        db "Performing basic initialization...", 0x0D, 0x0A, 0
         
     init_message_len: equ $ - init_message
 
@@ -32,7 +32,7 @@ main:
     call    newline
     mov     cx, init_message_len
     mov     bp, init_message
-    add     dh, 1                   ; increment column by one to separate from BIOS text
+    inc     dh                      ; increment column by one to separate from BIOS text
     call    print
 
     ; check system compatibility before continuing;
@@ -51,4 +51,3 @@ main:
 .hang:
     hlt
     jmp .hang
-
