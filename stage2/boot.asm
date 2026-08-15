@@ -3,50 +3,44 @@ org 0x8000
 
 jmp main
 
-%include "compatible.asm"
+%include "features.asm"
 %include "log.asm"
-%include "cpu/a20.asm"
 %include "devices/serial.asm"
 
-section .data
+section .rodata
     init_message: 
         db "Performing basic initialization...", 0x0D, 0x0A, 0
         
-    init_message_len: equ $ - init_message
+    init_message_len: equ $ - init_message - 3
 
+section .data
     boot_drive: db 0
 
+section .text
+
 main:
-    ; cache boot_drive
-    mov     [boot_drive], dx
+    mov     [boot_drive], dl        ; store boot drive indicator in global
 
     ; ensure registers are usable
     xor     ax, ax
     mov     ds, ax
     mov     es, ax
 
+    ; clear screen, reset cursor position to (0,0)
+    xor     ah, ah              ; AH=0 (set video mode)
+    mov     al, 0x0003          ; AL=3 (80x25, 16-color text)
+    int     10h                 ; call interrupt and clear screen
+
     ; initialize serial devices
-    call serial_init
+    call    init_serial
 
     ; print initialization string
-    call    newline
-    mov     cx, init_message_len
-    mov     bp, init_message
-    inc     dh                      ; increment column by one to separate from BIOS text
-    call    print
+    oprint   init_message, init_message_len
 
-    ; check system compatibility before continuing;
-    ; errors and halts if incompatible
-    call    check_compatibility
+    ; setup and configure machine features
+    call    setup_features
 
-    ; check and set the A20 line
-    call    get_a20_state
-    cmp     ax, 1
-    je      .continue_a20
-
-    call enable_a20
-
-.continue_a20:
+.continue:
     cli
 .hang:
     hlt

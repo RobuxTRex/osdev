@@ -15,7 +15,7 @@ rundebug: debug
 		-drive file=target/os.img,format=raw \
 		-serial stdio \
 		-display sdl \
-		-s -S
+		-s
 
 build:
 	nasm -f bin stage1/boot.asm -o target/first.bin
@@ -24,7 +24,7 @@ build:
 # this is purely to be used when I need to test something
 builddebug:
 	nasm -f bin stage1/boot.asm -o target/first.bin
-	nasm -f bin -DFORCE_NO_CPUID stage2/boot.asm -o target/second.bin -i stage2
+	nasm -f bin -DFORCE_NO_DRIVE_LBA stage2/boot.asm -o target/second.bin -i stage2
 
 link:
 	dd if=/dev/zero of=target/os.img bs=512 count=2880

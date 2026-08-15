@@ -1,114 +1,250 @@
 %ifndef LOG_ASM
 %define LOG_ASM
 
+section .rodata
+    serial_prefix_print:
+        db "[LOG] ", 0
+
+    serial_prefix_warn:
+        db "[WARN] ", 0
+
+    serial_prefix_error:
+        db "[ERROR] ", 0
+
+section .data
+    cursor_row db 0                 ; software-tracked cursor row; starts at 0 after cursor reset in boot.asm
+
 %include "devices/serial.asm"
 
-;
-; calls 10h 03h interrupt to get current page column info,
-; acting as a newline
-;
-newline:
-    ; get page column info
-    mov     ah, 0x03                ; AH = 3 -> page info (10h)
-    xor     bh, bh                  ; BH = 0 -> default page
-    int     10h
+section .text
 
-    ret
-
-; 
-; sets the cursor position via the 10h 02h
-; uses the currently set BH and DX values
 ;
-set_cursor:
-    ; set cursor position
-    mov ah, 0x02                    ; AH = 2 -> set cursor position (10h)
-    int 10h
+; MACRO olog: internal logging macro that logs string %1 of length %2 to routine %3
+;
+; PARAMETERS:
+;   %1 = memory location of string to log
+;   %2 = length of string, excluding NULL-terminator
+;   %3 = routine to log with (print/warn/error)
+;
+; CLOBBERS:
+;   DX, CX, AX, ES
+;
+%macro olog 3
+    push    bp                      ; save BP to comply with CC
+
+    mov     cx, %2                  ; length of error
+    mov     bp, %1                  ; error string
+    xor     ax, ax                  ; zero ah register for zero'ing es
+    mov     es, ax                  ; segment 0
+    call    %3
+
+    pop     bp                      ; restore BP to comply with CC
+%endmacro
+
+;
+; MACRO oprint: prints white text of string %1 and length %2 to the output
+;
+; PARAMETERS:
+;   %1 = memory location of string to print
+;   %2 = length of string, excluding NULL-terminator
+;
+; CLOBBERS:
+;   DX, CX, AX, ES
+;
+%macro oprint 2
+    olog    %1, %2, print
+%endmacro
+
+;
+; MACRO owarn: prints yellow text of string %1 and length %2 to the output
+;
+; PARAMETERS:
+;   %1 = memory location of string to warn
+;   %2 = length of string, excluding NULL-terminator
+;
+; CLOBBERS:
+;   DX, CX, AX, ES
+;
+%macro owarn 2
+    olog    %1, %2, warn
+%endmacro
+
+;
+; MACRO oerror: prints red text of string %1 and length %2 to the output, and then
+;               hangs the CPU.
+;
+; PARAMETERS:
+;   %1 = memory location of string to error
+;   %2 = length of string, excluding NULL-terminator
+;
+; CLOBBERS:
+;   DX, CX, AX, ES
+;
+%macro oerror 2
+    olog    %1, %2, error
+%endmacro
+
+;
+; write_line: internal helper that writes a string to the screen, then advances to the next row.
+;
+; REQUIRED:
+;   
+;
+; IN:
+;   CX = length of the string to print
+;   BL = string color
+;   ES:BP = location of the string to print
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
+;
+write_line:
+    push    bx                      ; save color to preserve across the position call
+
+    ; directly set the cursor to (row, 0), ignoring the BIOS
+    xor     al, al                  ; page 0
+    mov     dh, [cursor_row]        ; set row
+    xor     dl, dl                  ; column 0
+    call    set_cursor_position     ; set cursor position
+
+    pop     bx                      ; restore color from stack
+
+    mov     ah, 0x13                ; write string to screen function
+    xor     al, al                  ; write mode 0 - BIOS is not allowed to move cursor
+    xor     bh, bh                  ; page number 0
+    int     10h                     ; call interrupt to write string
+
+    inc     byte [cursor_row]       ; always advance a singular row
     
     ret
 
 ;
-; calls 10h 13h interrupt to print white text to the screen.
-; before calling, the following registers MUST be set:
-; * CX -> length of string to print
-; * ES:BP -> location of string to print
-; * DH, DL -> page number; call newline routine for newline
+; set_cursor_position: sets the current cursor position using a BIOS interrupt.
 ;
-; hangs on write error
+; REQUIRED:
+;   
 ;
-print:
-    cli    
+; IN:
+;   AL = page number
+;   DH = cursor row
+;   DL = cursor column
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AH
+;
+set_cursor_position:
+    push    bx                      ; save BX to comply with CC
 
-    push ds
-    push es
-    pop  ds                         ; ds = es, so DS:SI now matches ES:BP
-    mov  si, bp
-    call serial_write_string
-    pop  ds                         ; restore caller's ds
+    ; set cursor position
+    mov     bh, al                  ; move page number from input to target register
+    mov     ah, 0x02                ; AH = 2 -> set cursor position (10h)
+    int     10h                     ; call interrupt
 
-    ; write string
-    mov     ah, 0x13                ; AH = 19 -> write string function (10h)
-    mov     al, 0x01                ; AL = 1 -> write mode
-    xor     bh, bh                  ; BH = 0 -> default page
-    mov     bl, 0x0F                ; BL = 15 -> white foreground, black background
-    int     10h
-    jc      error                   ; jump to error loop if write fails
+    pop     bx                      ; restore BX to comply with CC
 
-    add     dh, 1                   ; add 1 to the current column
-    call    set_cursor              ; set the new cursor position
-
-    sti
     ret
 
-; calls 10h 13h interrupt to print yellow text to the screen.
-; before calling, the following registers MUST be set:
-; * CX -> length of string to print
-; * ES:BP -> location of string to print
-; * DH, DL -> page number; call newline routine for newline
 ;
-; hangs on write error
+; print: writes white text to the screen using a BIOS interrupt, and increments
+;        the cursor column.
+;
+; REQUIRED:
+;   
+;
+; IN:
+;   CX = length of the string to print
+;   ES:BP = location of the string to print
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
+;
+print:  
+    push        bx                          ; save BX to comply with CC
+
+    oserialstr  serial_prefix_print         ; prepend prefix to serial output
+    call        serial_write_string_esbp    ; write string to serial (converts ES:BP to DS:SI)
+
+    ; write string
+    mov         bl, 0x0F                    ; set color to white
+    call        write_line                  ; write string
+
+    pop         bx                          ; restore BX to comply with CC
+
+    ret
+
+;
+; warn: writes yellow text to the screen using a BIOS interrupt, and increments
+;        the cursor column.
+;
+; REQUIRED:
+;   
+;
+; IN:
+;   CX = length of the string to warn
+;   ES:BP = location of the string to warn
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
 ;
 warn:
-    cli    
+    push    bx                          ; save BX to comply with CC
+
+    oserialstr  serial_prefix_warn      ; prepend prefix to serial output
+    call    serial_write_string_esbp    ; write string to serial (converts ES:BP to DS:SI)
 
     ; write string
-    mov     ah, 0x13                ; AH = 19 -> write string function (10h)
-    mov     al, 0x01                ; AL = 1 -> write mode
-    xor     bh, bh                  ; BH = 0 -> default page
-    mov     bl, 0x0E                ; BL = 15 -> yellow foreground, black background
-    int     10h
-    jc      error                   ; jump to error loop if write fails
+    mov     bl, 0x0E                    ; set color to yellow
+    call    write_line                  ; write string
 
-    add     dh, 1                   ; add 1 to the current column
-    call    set_cursor              ; set the new cursor position
+    pop     bx                          ; restore BX to comply with CC
 
-    sti
     ret
 
 ;
-; calls 10h 13h interrupt to log red text to the screen.
-; before calling, the following registers MUST be set:
-; * CX -> length of error string to log
-; * ES:BP -> location of error string to log
-; * DH, DL -> page number; call newline routine for newline
+; error: writes red text to the screen using a BIOS interrupt and hangs.
 ;
-; hangs after logging
+; REQUIRED:
+;   
 ;
-log_error:
-    cli    
-
-    ; write error
-    mov     ah, 0x13                ; AH = 19 -> write string function (10h)
-    mov     al, 0x01                ; AL = 1 -> write mode
-    xor     bh, bh                  ; BH = 0 -> default page
-    mov     bl, 0x0C                ; BL = 12 -> red foreground, black background
-    int     10h
-
-    add     dh, 1                   ; add 1 to the current column
-    call    set_cursor              ; set the new cursor position
-    
-    jmp     error                   ; jump to error loop regardless of interrupt result
-
+; IN:
+;   CX = length of the string to error
+;   ES:BP = location of the string to error
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
+;
+; NOTE: this routine ALWAYS hangs
+;
 error:
+    push    bx                          ; save BX to comply with CC
+
+    oserialstr  serial_prefix_error     ; prepend prefix to serial output
+    call    serial_write_string_esbp    ; write string to serial (converts ES:BP to DS:SI)
+
+    inc     [cursor_row]                ; increment to create a 1 gap
+
+    ; write string
+    mov     bl, 0x0C                    ; set color to red
+    call    write_line                  ; write string
+
+    pop     bx                          ; restore BX to comply with CC
+
+.continue:
     cli
 .hang:
     hlt

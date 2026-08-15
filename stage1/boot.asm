@@ -2,48 +2,36 @@ bits 16
 org 0x7c00
 
 main:
+    cli                         ; disable hardware interrupts to avoid breaking state
+
     ; setup registers
-
-    cli                     ; disable hardware interrupts to avoid breaking state
-    xor ax, ax              ; efficiently zero out ax register
-    mov ds, ax              ; DS = 0
-    mov es, ax              ; ES = 0
-
-    mov [boot_drive], dl    ; capture BIOS drive indicator immediately
+    xor     ax, ax              ; AX = 0
+    mov     ds, ax              ; DS = 0
+    mov     es, ax              ; ES = 0
 
     ; setup stack
-
-    mov ss, ax              ; SS = 0
-    mov sp, 0x7c00          ; stack pointer immediately below code - avoids interference, stack grows downwards
+    mov     ss, ax              ; SS = 0
+    mov     sp, 0x7c00          ; stack pointer immediately below code - avoids interference, stack grows downwards
 
     ; read loader part 2 from disk
-    mov ah, 0x02            ; disk read function
-    mov al, 0x04            ; number of sectors to read [4]
-    xor ch, ch              ; cylinder to read [0]
-    mov cl, 0x02            ; sector to read [2]
-    xor dh, dh              ; head to read [0]
-    mov dl, [boot_drive]    ; BIOS drive indicator (floppy -> 0x00, HDD -> 0x80)
-    mov bx, 0x8000          ; offset to load [0x8000]
-    int 0x13                ; BIOS disk read interrupt
-    jc read_error           ; called if carry flag is set -> error
+    mov     ah, 0x02            ; disk read function
+    mov     al, 0x08            ; number of sectors to read [8; 4096 bytes]
+    xor     ch, ch              ; cylinder to read [0]
+    mov     cl, 0x02            ; sector to read [2]
+    xor     dh, dh              ; head to read [0]
+    mov     bx, 0x8000          ; offset to load [0x8000]
+    int     13h                 ; BIOS disk read interrupt
+    jc      .error              ; called if carry flag is set -> error
     
-    ;sti                    ; re-enable hardware interrupts
+    sti                         ; re-enable hardware interrupts
 
-    ; jump to loader at physical address 0x0000:0x8000
-    mov dx, [boot_drive]      ; preserve boot drive      
-    jmp 0x0000:0x8000
-
-read_error:
-    cli                     ; on error, disable interrupts
+    ; jump to stage 2 at 0x8000
+    jmp     0x0000:0x8000       ; long jump to stage 2
+.error:
+    cli                         ; on error, disable interrupts
 .hang:
-    hlt                     ; halt CPU
-    jmp .hang               ; infinite loop
+    hlt                         ; halt CPU
+    jmp .hang                   ; infinite loop
 
-
-; maintains the drive indicator the BIOS loaded us from
-boot_drive: db 0
-
-; bios signature
-
-times 510-($-$$) db 0       ; pad with zeros
-dw 0xAA55                   ; boot signature in LE bytes
+times 510-($-$$) db 0           ; pad with zeros to reach 510 bytes size (512 incl. signature)
+dw 0xAA55                       ; insert boot signature at the end of segment
