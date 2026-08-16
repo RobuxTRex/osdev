@@ -7,6 +7,7 @@ jmp main
 %include "info.asm"
 %include "log.asm"
 %include "devices/serial.asm"
+%include "memory/gdt.asm"
 
 section .rodata
     init_message: 
@@ -47,6 +48,9 @@ main:
     ; populate boot info struct
     call    populate_bootinfo    ; call routine to populate; returns address in EAX
     push    eax                  ; push address to stack; later restored in EBX
+
+    ; construct and install GDT
+    call    gdt_install
 .continue:
     cli
 .hang:

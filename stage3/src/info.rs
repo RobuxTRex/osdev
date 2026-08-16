@@ -1,8 +1,8 @@
 /// Boot info provided by stage 2 of the bootloader to inform stage 3 of supported features,
 /// and other info regarding the state of the machine.
-/// 
+///
 /// Some of this data will be useful here, others will be passed directly through to the kernel.
-/// 
+///
 /// Note that the ordering of this struct is intentional and matches the order of the values in
 /// memory.
 #[repr(C)]

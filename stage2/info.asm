@@ -98,9 +98,9 @@ section .text
 ;   EAX
 ;
 populate_bootinfo:
-    pop     dx
-    oserialstr  .entry_str
     push    dx
+    oserialstr  .entry_str
+    pop     dx
 
     ; set identifier
     mov     dword [boot_info + BootInfo.ident], 0xB123B123
@@ -143,9 +143,9 @@ populate_bootinfo:
     cbyte   pci_last_bus, boot_info + BootInfo.pci_last_bus
     cbyte   pci_flags, boot_info + BootInfo.pci_flags
 
-    pop     dx
-    oserialstr  .success_str
     push    dx
+    oserialstr  .success_str
+    pop     dx
 
     ; move address into return register
     mov     eax, boot_info
