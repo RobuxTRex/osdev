@@ -1,14 +1,24 @@
 %ifndef DRIVE_ASM
 %define DRIVE_ASM
 
-%include "devices/serial.asm"
+%include "devices/serial.asm"    
 
 section .data
     drive_extensions_bitmask:       db 0        ; bitmask containing drive extension support values (INT 13h, 41)
     drive_extensions_major_version: db 0        ; major version of drive extension support
     lba_support:                    db 0        ; whether LBA is supported
+    chs_sectors_per_track:          db 0        ; number of sectors per track (CHS ONLY)
+    chs_heads:                      db 0        ; number of heads (CHS ONLY)
 
 section .text
+
+; low-memory temporary buffer to load stage 3, because real mode cannot directly address our target: 0x100000
+; this addresses the segment; the physical address is 0x20000
+%define STAGE3_TEMP_SEGMENT 0x2000
+; the amount of sectors to read to load stage 3
+%define STAGE3_SECTORS 0x40
+; stage 1 + stage 2 sectors (1 + 8) -> 9 
+%define STAGE3_START_LBA 0x09
 
 ;
 ; get_drive_extensions: gets drive extensions for the boot drive using a BIOS interrupt.
@@ -74,5 +84,238 @@ check_lba_support:
     mov         [lba_support], ah               ; store LBA support result in global
     
     ret
+
+;
+; get_chs_geometry: supplies the [chs_sectors_per_track] and [chs_heads] globals with the geometry
+;                   of the boot drive. (CHS)
+;
+; REQUIRED:
+;   [drive_extensions_bitmask] = bitmask containing drive extension features for the boot drive
+;
+; IN:
+;   
+;
+; OUT:
+;   CF = set on geometry probing failure
+;
+; CLOBBERS:
+;   AH, CX, DX, CF
+;
+get_chs_geometry:
+    clc                                     ; clear carry flag
+    push        bx                          ; save BX; overriden if running on a floppy (CC)
+    push        di                          ; save DI; overriden if running on a floppy (CC)
+
+    xor         ax, ax                      ; discard AX to discard ES
+    mov         es, ax                      ; some BIOSes have a known issue with clobbered ES:DIs, requiring it to be 0000:0000
+    xor         di, di                      ; discard DI
+
+    mov         ah, 0x08                    ; AH 8h -> geometry check function
+    mov         dl, [boot_drive]            ; copy boot drive type to DL
+    int         0x13                        ; call interurpt and probe geometry
+    jc          .failure                    ; on failure, jump to .failure subroutine
+
+    and         cl, 0x3F                    ; CL bits 0->5 are sectors per track
+    mov         [chs_sectors_per_track], cl ; record sector count per track in global
+
+    movzx       dx, dh                      ; move to larger register in case of overflow (discards dx)
+    inc         dx                          ; DH = max head index, so head count is DH + 1
+    mov         [chs_heads], dx             ; record head count in global
+
+    pop         bx                          ; restore BX (CC)
+    pop         di                          ; restore DI (CC)
+
+    ret
+.failure:
+    stc                                     ; set carry flag if not set already
+    pop         bx                          ; restore BX (CC)
+    pop         di                          ; restore DI (CC)
+    ret
+
+;
+; stage3_lba: LBA DPA for reading the stage 3 bootloader off the disk.
+;
+stage3_lba:
+    db      0x10                ; packet size
+    db      0                   ; reserved
+    dw      STAGE3_SECTORS      ; number of sectors to read
+    dw      0x0000              ; buffer offset
+    dw      STAGE3_TEMP_SEGMENT ; buffer segment
+    dq      STAGE3_START_LBA    ; starting LBA to read from
+
+;
+; load_lba_stage3: uses LBA to read stage 3 from the disk into memory.
+;
+; REQUIRED:
+;   [lba_support] = 1
+;
+; IN:
+;   
+;
+; OUT:
+;   AH = error code on failure
+;   CF = set if a failure occurred
+;
+; CLOBBERS:
+;   AH, DL, ES, CF
+;
+; NOTE: valid error codes for AH on failure are as follows ->
+;   * 0x00 -> LBA is not supported
+;
+load_lba_stage3:
+    clc                                 ; clear carry flag
+    push        si                      ; save SI to comply with CC
+
+    cmp         byte [lba_support], 1   ; confirm LBA is supported
+    jne         .no_lba                 ; for some reason, it isn't!!!
+
+    mov         si, stage3_lba          ; load stage 3 LBA data to SI
+    mov         ah, 0x42                ; AH 42h -> extended read
+    mov         dl, [boot_drive]        ; copy boot drive type to DL
+    int         0x13                    ; call interrupt and read
+    jc          .read_error             ; read error :<
+
+    pop         si                      ; restore SI to comply with CC
+    
+    ret
+.no_lba:
+    xor         ah, ah                  ; AH = 0h -> LBA is not supported
+    jmp         .failure
+.read_error:
+    mov         ah, 1                   ; AH = 1h -> LBA read error
+.failure:
+    stc
+    pop         si                      ; restore SI to comply with CC        
+    ret
+
+.entry_str:         db "Attempting to read the stage 3 bootloader using CHS!", 0x0D, 0x0A, 0
+
+;
+; load_chs_stage3: uses CHS to read stage 3 from the disk into memory, one sector at a time,
+;                  retrying a maximum of 3 times.
+;
+; REQUIRED:
+;   [chs_sectors_per_track] = number of sectors per track
+;   [chs_heads] = number of heads
+;
+; IN:
+;   
+;
+; OUT:
+;   AH = error code on failure
+;   CF = set if a failure occurred
+;
+; CLOBBERS:
+;   AX, DX, CX, ES, CF
+;
+; NOTE: valid error codes for AH on failure are as follows ->
+;   * 0x00 -> unknown error
+;   * 0x01 -> invalid CHS geometry ([chs_sectors_per_track] or [chs_heads] not set)
+;   * 0x02 -> exhausted the max CHS cylinder limit
+;   * 0x03 -> exhausted the max read tries for a sector
+;
+load_chs_stage3:
+    clc                                             ; clear carry flag
+    push        bx                                  ; preserve BX to comply with CC
+    push        si                                  ; preserve SI to comply with CC
+
+    oserialstr  .entry_str
+
+    cmp         byte [chs_sectors_per_track], 0     ; verify the CHS sectors per track is set
+    jne         .invalid_geometry                   ; it isn't!!
+
+    ; configure values from predefined globals
+    mov         word [.current_lba], STAGE3_START_LBA
+    mov         word [.remaining], STAGE3_SECTORS
+    mov         word [.current_segment], STAGE3_TEMP_SEGMENT
+.sector_loop:
+    cmp         word [.remaining], 0                ; check if we have any remaining sectors to read
+    je          .done                               ; if not, we are done!
+
+    ; convert LBA to CHS
+    ;
+    ; SPT = sectors p/ track
+    ;
+    ; sector = (LBA % SPT) + 1
+    ; head = (LBA / SPT) % heads
+    ; cylinder = LBA / (spt * heads)
+    mov         ax, [.current_lba]                  ; move current LBA into AX
+    xor         dx, dx                              ; discard DX
+    movzx       cx, byte [chs_sectors_per_track]    ; move the number of SPT into CX, padding with zeros for the remaining space
+    div         cx                                  ; AX = LBA / SPT, DX = LBA % SPT
+    inc         dx
+    mov         bl, dl                              ; BL = sector
+
+    xor         dx, dx                              ; discard DX
+    div         word [chs_heads]                    ; AX = cylinder, DX = head
+
+    cmp         ax, 1023                            ; verify the CHS cylinder addressing limit has not been reached...
+    ja          .address_limit                      ; failure !!
+
+    ; supply registers for INT 13h, AH=02h
+    mov         ch, al                              ; cylinder bits 0->7
+    mov         cl, bl                              ; sector bits 0->5
+    shr         ax, 8                               ; AL now holds cylinder bits 8->9 (relative bits 0->1)
+    and         al, 0x03
+    shl         al, 6
+    or          cl, al                              ; CL bits 6->7 = cylinder bits 8->9
+
+    mov         dh, dl                              ; head
+    mov         dl, [boot_drive]                    ; copy boot drive into DL
+
+    mov         es, [.current_segment]              ; copy current segment to ES
+    xor         bx, bx                              ; discard BX
+
+    mov         al, 1                               ; read EXACTLY 1 sector this call
+    mov         ah, 0x02                            ; read BIOS function (CHS)
+    mov         si, 3                               ; supply SI with the max retry count (3)
+.try_read:
+    clc                                             ; clear carry flag to avoid previous attempt bleeding
+    int         0x13                                ; call disk read interrupt
+    jnc         .read_success                       ; jump to the read success routine if the carry flag is not set
+
+    dec         si                                  ; decrement the try count to signal a failed try
+    jz          .max_tries_exhausted                ; if we have ran out of disk tries... we've failed !!!
+
+    xor         ax, ax                              ; AH 0h -> reset disk system function
+    mov         dl, [boot_drive]                    ; copy boot drive into DL
+    int         0x13                                ; call disk reset interrupt
+    jc          .unknown                            ; unknown error!
+
+    mov         al, 1                               ; resupply sector read count to AL
+    mov         ah, 0x02                            ; resupply BIOS read function to AH (CHS)
+    jmp         .try_read                           ; retry this subroutine
+.read_success:
+    inc         word [.current_lba]                 ; increment the current LBA we are attempting to read
+    dec         word [.remaining]                   ; decrement the amount of sectors to be read
+    add         word [.current_segment], 0x20       ; advance by 512 bytes / 0x20 paragraphs
+    jmp         .sector_loop                        ; continue to read the next sector....
+.done:
+    pop         bx                                  ; restore BX to comply with CC
+    pop         si                                  ; restore SI to comply with CC
+    ret
+
+.invalid_geometry:
+    mov         ah, 1                               ; AH = 1 -> invalid CHS geometry
+    jmp         .failure
+.address_limit:
+    mov         ah, 2                               ; AH = 2 -> addressing limit reached
+    jmp         .failure
+.max_tries_exhausted:
+    mov         ah, 3                               ; AH = 3 -> max tries exhausted
+    jmp         .failure
+.unknown:
+    xor         ah, ah                              ; AH = 0 -> unknown error
+.failure:
+    stc                                             ; set the carry flag if it has not been set already
+    pop         bx                                  ; restore BX to comply with CC
+    pop         si                                  ; restore SI to comply with CC
+    ret
+
+.current_lba:       dw 0
+.remaining:         dw 0
+.current_segment:   dw 0
+
+.entry_str:         db "Attempting to read the stage 3 bootloader using CHS!", 0x0D, 0x0A, 0
 
 %endif

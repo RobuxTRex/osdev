@@ -40,6 +40,8 @@ main:
     ; setup and configure machine features
     call    setup_features
 
+    ; read stage 3 from disk
+    call    load_stage3
 .continue:
     cli
 .hang:
