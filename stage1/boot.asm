@@ -15,7 +15,7 @@ main:
 
     ; read loader part 2 from disk
     mov     ah, 0x02            ; disk read function
-    mov     al, 0x08            ; number of sectors to read [8; 4096 bytes]
+    mov     al, 0x10            ; number of sectors to read [16; 8192 bytes]
     xor     ch, ch              ; cylinder to read [0]
     mov     cl, 0x02            ; sector to read [2]
     xor     dh, dh              ; head to read [0]

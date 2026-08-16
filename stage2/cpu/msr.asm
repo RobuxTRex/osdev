@@ -4,7 +4,7 @@
 %include "cpu/cpuid.asm"
 
 section .data
-    msr_supported     db 0        ; 0 = no, 1 = yes
+    msr_supported: db 0        ; 0 = no, 1 = yes
 
 section .text
 
@@ -25,13 +25,13 @@ section .text
 ;   EDX, AH
 ;
 detect_msr:
-    mov edx, [cpuid_features_edx]   ; load CPUID features into EDX
+    mov     edx, [cpuid_features_edx]   ; load CPUID features into EDX
 
-    shr edx, 5                      ; shift 5 right
-    and edx, 1                      ; AND bit 1 (prev. bit 5)
-    mov ah, dl                      ; move result to AH (will always be in lower 8 bits)
+    shr     edx, 5                      ; shift 5 right
+    and     edx, 1                      ; AND bit 1 (prev. bit 5)
+    mov     ah, dl                      ; move result to AH (will always be in lower 8 bits)
 
-    mov [msr_supported], ah         ; record result in global
+    mov     [msr_supported], ah         ; record result in global
 
     ret
 

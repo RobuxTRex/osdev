@@ -10,8 +10,8 @@ run: all
 		-display sdl \
 		-s
 
-rundebug: debug
-	qemu-system-i386 \
+run64: all
+	qemu-system-x86_64 \
 		-drive file=target/os.img,format=raw \
 		-serial stdio \
 		-display sdl \
@@ -37,7 +37,7 @@ link:
 
 	dd if=target/first.bin of=target/os.img conv=notrunc
 	dd if=target/second.bin of=target/os.img bs=512 seek=1 conv=notrunc
-	dd if=target/third.bin of=target/os.img bs=512 seek=9 conv=notrunc
+	dd if=target/third.bin of=target/os.img bs=512 seek=17 conv=notrunc
 
 clean: 
 	rm target/first.bin

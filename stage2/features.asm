@@ -4,6 +4,7 @@
 %include "log.asm"
 %include "cpu/a20.asm"
 %include "cpu/cpuid.asm"
+%include "cpu/long.asm"
 %include "cpu/msr.asm"
 %include "devices/drive.asm"
 %include "devices/pci.asm"
@@ -22,9 +23,9 @@ section .rodata
         db "Unable to retrieve drive extensions!", 0x0D, 0x0A, 0
     drive_extensions_length: equ $ - drive_extensions_error - 3
 
-    lba_read_failure_warn:
-        db "There was a disk read error while attempting to load stage 3 of the bootloader! Legacy CHS will be used as a fallback.", 0x0D, 0x0A, 0
-    lba_read_failure_length: equ $ - lba_read_failure_warn - 3
+    lba_read_failure_error:
+        db "There was a disk read error while attempting to load stage 3 of the bootloader using LBA!", 0x0D, 0x0A, 0
+    lba_read_failure_length: equ $ - lba_read_failure_error - 3
 
     chs_unknown_error:
         db "An unknown error occurred while loading stage 3 of the bootloader!", 0x0D, 0x0A, 0
@@ -71,6 +72,8 @@ setup_features:
     call        setup_pci
     call        setup_a20
     call        setup_msr
+
+    call        probe_long_mode
 
     oserialstr  .success_str                ; write success string to serial
 
@@ -124,6 +127,13 @@ setup_cpuid:
     call        configure_cpuid             ; configure CPUID
     jc          .config_fail                ; jump to error if configuring CPUID failed
 
+    oserialstr  .ext_check_str              ; write extended check string to serial
+    
+    call        configure_cpuid_extended    ; configure extended CPUID leaves
+    jc          .extended_fail              ; jump if extended CPUID is unsupported; this is not concerning, just signals a legacy chip
+
+    oserialstr  .ext_succ_str               ; write extended check success string to serial!
+
     ret
 .unsupported:
     oerror      cpuid_unsupported_error, cpuid_unsupported_length
@@ -131,10 +141,16 @@ setup_cpuid:
 .config_fail:
     oerror      cpuid_config_error, cpuid_config_length
     ret
+.extended_fail:
+    oserialstr  .ext_fail_str
+    ret
 
 .entry_str:     db "Verifying the CPU supports CPUID...", 0x0D, 0x0A, 0
 .bypass_str:    db "[!!] FORCE_NO_CPUID flag set, meaning the CPUID check will always fail!", 0x0D, 0x0A, 0
 .configure_str: db "CPUID is supported! It is now being configured...", 0x0D, 0x0A, 0
+.ext_check_str: db "Regular CPUID has been configured successfully! Now probing for extended leaves...", 0x0D, 0x0A, 0
+.ext_succ_str:  db "Successfully confirmed the CPU supports extended CPUID leaves!", 0x0D, 0x0A, 0
+.ext_fail_str:  db "Successfully confirmed the CPU does not support extended CPUID leaves.", 0x0D, 0x0A, 0
 
 ;
 ; setup_drive: gets drive extensions for the boot drive, erroring and hanging if failed.
@@ -288,8 +304,40 @@ setup_msr:
     ret
 
 .entry_str:     db "Detecting MSRs...", 0x0D, 0x0A, 0
-.success_str:   db "Determined that MSRs are supported by this CPU!", 0x0D, 0x0A, 0
-.failure_str:   db "Determined that MSRs are not supported by this CPU!", 0x0D, 0x0A, 0
+.success_str:   db "Determined that MSRs are supported by the CPU!", 0x0D, 0x0A, 0
+.failure_str:   db "Determined that MSRs are not supported by the CPU!", 0x0D, 0x0A, 0
+
+;
+; probe_long_mode: detects and stores support for long mode by the CPU
+;
+; REQUIRED:
+;   [cpuid_features_edx] = global bitmask set by the detect_cpuid routine
+;
+; IN:
+;   
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, EDX
+;
+probe_long_mode:
+    oserialstr  .entry_str                  ; write entry string to serial
+
+    call        detect_long_mode            ; detect long mode support
+    cmp         ah, 0                       ; check the result
+    jz          .failure                    ; 0 -> unsupported!!
+.success:
+    oserialstr  .success_str                ; write success string to serial
+    ret
+.failure:
+    oserialstr  .failure_str                ; write failure string to serial
+    ret
+
+.entry_str:     db "Checking whether long mode is supported...", 0x0D, 0x0A, 0
+.success_str:   db "Determined that long mode is supported by the CPU!", 0x0D, 0x0A, 0
+.failure_str:   db "Determined that long mode is not supported by the CPU!", 0x0D, 0x0A, 0
 
 ;
 ; load_stage3: uses the most effective method of loading stage 3 of the bootloader, preferring
@@ -334,14 +382,13 @@ load_stage3:
     ; this error should not have happened.
     ; this is unreachable, but we're still going to fix up the error anyway:
     mov         [lba_support], 0    ; LBA is NOT supported
-    clc                         ; clear the carry flag; we're okay now
+    clc                             ; clear the carry flag; we're okay now
+    call        get_chs_geometry    ; get CHS geometry so this doesn't... well
     jmp         .chs                ; try CHS and pretend like nothing happened!
 .lba_failure_1:
-    ; because CHS is still a perfectly viable option despite this read failure,
-    ; we'll try that too. though there is a chance this is a hardware issue ?
-    owarn       lba_read_failure_warn, lba_read_failure_length  ; log a warning!
-    clc                         ; clear the carry flag
-    jmp         .chs                ; try CHS
+    ; we cannot fallback to CHS due to a lack of CHS geometry set
+    oerror       lba_read_failure_error, lba_read_failure_length
+    jmp         .fail
 
 .chs:
     oserialstr  .chs_str
@@ -394,7 +441,7 @@ load_stage3:
 
 .entry_str:     db "Attempting to load stage 3 of the bootloader from disk...", 0x0D, 0x0A, 0
 .lba_str:       db "The boot drive supports LBA; this will be used first!", 0x0D, 0x0A, 0
-.chs_str:       db "LBA is unsupported or failed, so CHS will be used as a legacy option...", 0x0D, 0x0A, 0
+.chs_str:       db "LBA is unsupported or failed!", 0x0D, 0x0A, 0
 .success_str:   db "Successfully loaded stage 3 of the bootloader! This will be moved to its correct location shortly.", 0x0D, 0x0A, 0
 
 %endif
