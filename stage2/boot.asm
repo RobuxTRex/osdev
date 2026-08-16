@@ -4,6 +4,7 @@ org 0x8000
 jmp main
 
 %include "features.asm"
+%include "info.asm"
 %include "log.asm"
 %include "devices/serial.asm"
 
@@ -42,6 +43,10 @@ main:
 
     ; read stage 3 from disk
     call    load_stage3
+
+    ; populate boot info struct
+    call    populate_bootinfo    ; call routine to populate; returns address in EAX
+    push    eax                  ; push address to stack; later restored in EBX
 .continue:
     cli
 .hang:

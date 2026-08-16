@@ -1,6 +1,8 @@
 #![no_std]
 #![no_main]
 
+mod info;
+
 use core::panic::PanicInfo;
 
 #[unsafe(no_mangle)]
