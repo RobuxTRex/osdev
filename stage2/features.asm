@@ -2,13 +2,14 @@
 %define COMPATIBLE_ASM
 
 %include "log.asm"
-%include "cpu/a20.asm"
 %include "cpu/cpuid.asm"
 %include "cpu/long.asm"
 %include "cpu/msr.asm"
 %include "devices/drive.asm"
 %include "devices/pci.asm"
 %include "devices/serial.asm"
+%include "memory/a20.asm"
+%include "memory/mmap.asm"
 
 section .rodata
     cpuid_unsupported_error: 
@@ -22,6 +23,10 @@ section .rodata
     drive_extensions_error:
         db "Unable to retrieve drive extensions!", 0x0D, 0x0A, 0
     drive_extensions_length: equ $ - drive_extensions_error - 3
+
+    mmap_failure_error:
+        db "Failed to map memory through BIOS interrupts! Your system is extremely old and I have no idea how you've reached this point of setup.", 0x0D, 0x0A, 0
+    mmap_failure_length: equ $ - mmap_failure_error - 3
 
     lba_read_failure_error:
         db "There was a disk read error while attempting to load stage 3 of the bootloader using LBA!", 0x0D, 0x0A, 0
@@ -72,6 +77,7 @@ setup_features:
     call        setup_pci
     call        setup_a20
     call        setup_msr
+    call        setup_mmap
 
     call        probe_long_mode
 
@@ -306,6 +312,37 @@ setup_msr:
 .entry_str:     db "Detecting MSRs...", 0x0D, 0x0A, 0
 .success_str:   db "Determined that MSRs are supported by the CPU!", 0x0D, 0x0A, 0
 .failure_str:   db "Determined that MSRs are not supported by the CPU!", 0x0D, 0x0A, 0
+
+;
+; setup_mmap: probes the system using BIOS interrupts for a memory map.
+;
+; REQUIRED:
+;   
+;
+; IN:
+;   
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   EAX, ECX, EDX, CF
+;
+setup_mmap:
+    oserialstr  .entry_str                  ; write entry string to serial
+
+    call        detect_memory_map           ; detect any MSRs
+    jc          .failure                    ; CF set means completely unable to map memory
+
+    oserialstr  .success_str
+    ret
+.failure:
+    ; unrecoverable :c
+    oerror      mmap_failure_error, mmap_failure_length
+    ret
+
+.entry_str:     db "Probing memory mapping through the BIOS...", 0x0D, 0x0A, 0
+.success_str:   db "Successfully probed and configured the memory map!", 0x0D, 0x0A, 0
 
 ;
 ; probe_long_mode: detects and stores support for long mode by the CPU
