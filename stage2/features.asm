@@ -5,6 +5,7 @@
 %include "cpu/cpuid.asm"
 %include "cpu/long.asm"
 %include "cpu/msr.asm"
+%include "cpu/target.asm"
 %include "devices/drive.asm"
 %include "devices/pci.asm"
 %include "devices/serial.asm"
@@ -80,6 +81,8 @@ setup_features:
     call        setup_mmap
 
     call        probe_long_mode
+
+    call        setup_long_mode_hint
 
     oserialstr  .success_str                ; write success string to serial
 
