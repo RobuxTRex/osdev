@@ -56,7 +56,6 @@ gdt_set_gate:
     push    ecx                                         ; use ECX as a temporary scratch register for memory operations
 
     ; determine the address of gdt[num]
-    mov     al, ah                                      ; move the index of the descriptor into AL for the mul instruction
     mov     cx, GdtEntry_size                           ; move the size of a GDT entry to the CX register
     mul     cx                                          ; multiply the entry size by the index to get the memory offset of this descriptor from the GDT starting address
     ; ADDRESS NOW IN AX

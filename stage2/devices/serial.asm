@@ -193,4 +193,91 @@ serial_write_string_esbp:
 
     ret
 
+[BITS 32]
+
+;
+; 32 BITS
+; MACRO oserialstr32: writes string located at %1 to the COM1 serial port
+;
+; PARAMETERS:
+;   %1 = memory location of the string to write
+;
+; CLOBBERS:
+;   AX, DX
+;
+; NOTE: this routine depends on serial_write_char, which waits until the line status register is empty 
+;       IF it is not already.
+;
+%macro oserialstr32 1
+    push esi                            ; save ESI (CC)
+    mov esi, %1                         ; write string source to ESI
+    call serial_write_string32          ; write string contents to serial output
+    pop esi                             ; restore ESI (CC)
+%endmacro
+
+;
+; 32 BITS
+; serial_write_char32: writes a singular byte ASCII character to the COM1 serial port
+;
+; REQUIRED:
+;   init_serial be run BEFORE this routine
+;
+; IN:
+;   AH = ASCII character to write to serial
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
+;
+; NOTE: this routine waits until the line status register is empty IF it is not already.
+;
+serial_write_char32:
+.wait:
+    mov     dx, COM1 + 5
+    in      al, dx          ; read line status register
+    test    al, 0x20        ; is transit holding register empty?
+    jz      .wait           ; if it is not, re-run this subroutine (perpetually wait until empty)
+.continue:
+    mov     al, ah          ; move character into AL
+    mov     dx, COM1        ; serial write I/O port location
+    out     dx, al          ; send character
+
+    ret
+
+
+;
+; 32 BITS
+; serial_write_string32: writes a NULL-terminated ASCII string to the COM1 serial port.
+;                        The string must be referenced in DS:ESI.
+;
+; REQUIRED:
+;   init_serial be run BEFORE this routine
+;
+; IN:
+;   DS:ESI = location of ASCII string to write; must be NULL-terminated
+;
+; OUT:
+;   
+;
+; CLOBBERS:
+;   AX, DX
+;
+; NOTE: this routine depends on serial_write_char32, which waits until the line status register is empty 
+;       IF it is not already.
+;
+serial_write_string32:
+    lodsb                           ; load DS:SI into AL
+    test    al, al                  ; AND of character loaded
+    jz      .done                   ; if the character is a NULL terminator (0x00), we're done!!
+
+    mov     ah, al                  ; moves the character into AH
+    call    serial_write_char32     ; writes the character in AH to serial
+    jmp     serial_write_string32   ; loop, repeating until NULL terminator is found
+.done:
+    ret                             ; NULL terminator has been reached
+
+[BITS 16]
+
 %endif

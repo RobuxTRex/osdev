@@ -49,10 +49,37 @@ main:
     call    populate_bootinfo    ; call routine to populate; returns address in EAX
     push    eax                  ; push address to stack; later restored in EBX
 
+    ; == ENTERING PROTECTED MODE
+    ; disable interrupts
+    cli
+
     ; construct and install GDT
     call    gdt_install
-.continue:
-    cli
+
+    ; set CR0.PE=1
+    mov     eax, cr0
+    or      al, 1               ; set PE (Protection Enable) bit in CR0 (Control Register 0)
+    mov     cr0, eax
+
+    jmp     0x08:p_gdt_flush    ; jump to the GDT flush
+    ret                         ; unreachable !!
+
+[BITS 32]
+
+p_gdt_flush:
+    ; configure our CS
+    mov     ax, 0x10            ; 0x10 is the offset in the GDT to our data segment
+    mov     ds, ax
+    mov     es, ax
+    mov     fs, ax
+    mov     gs, ax
+    mov     ss, ax
+    jmp     0x08:p_main         ; jump to our protected main
+
+p_main:
+    oserialstr32 .entry_str
 .hang:
     hlt
-    jmp .hang
+    jmp     .hang
+
+.entry_str: db "Jumped into protected mode! We are now preparing to jump to stage 3...", 0x0D, 0x0A, 0
