@@ -32,12 +32,32 @@ pub trait ScannerReadVar<const N: usize> {
 pub struct Scanner<'a> {
     bytes: &'a [u8],
     position: usize,
+    reference: Option<*const u8>,
 }
 
 impl<'a> Scanner<'a> {
     /// Constructs a new [Scanner] using a supplied byte buffer.
     pub fn new(bytes: &'a [u8]) -> Scanner<'a> {
-        Self { bytes, position: 0 }
+        Self {
+            bytes,
+            position: 0,
+            reference: None,
+        }
+    }
+
+    /// Constructs a new [Scanner] using a supplied byte buffer
+    /// and pointer.
+    pub fn new_with_ref(ptr: *const u8, bytes: &'a [u8]) -> Scanner<'a> {
+        Self {
+            bytes,
+            position: 0,
+            reference: Some(ptr),
+        }
+    }
+
+    /// Gets the pointer/reference.
+    pub fn get_ref(&self) -> Option<*const u8> {
+        self.reference
     }
 
     /// Reads a constant number of bytes, `N`, from the buffer.

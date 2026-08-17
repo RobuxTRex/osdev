@@ -10,7 +10,7 @@ macro_rules! construct_sdt_structure_no_validation {
             let bytes = unsafe { core::slice::from_raw_parts(ptr, Self::RAW_SIZE) };
 
             // Construct a scanner instance with our retrieved bytes
-            let mut scanner = Scanner::new(bytes);
+            let mut scanner = Scanner::new_with_ref(ptr, bytes);
             Self::build_with_scanner(&mut scanner)
         }
     };
@@ -59,6 +59,7 @@ pub trait SdtStructure: Sized {
 
 /// Header prepended to every SDT from ACPI.
 pub struct SdtHeader {
+    #[allow(unused)]
     pub signature: FixedString<4>,
     pub length: u32,
     pub revision: u8,

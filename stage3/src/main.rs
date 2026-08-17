@@ -2,6 +2,7 @@
 #![no_main]
 #![feature(abi_x86_interrupt)]
 #![feature(generic_const_exprs)]
+#![feature(stmt_expr_attributes)]
 
 mod acpi;
 mod info;
@@ -18,10 +19,7 @@ use core::{arch::asm, cell::LazyCell, fmt::Write, panic::PanicInfo};
 use crate::{
     acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt},
     info::BootInfo,
-    int::{
-        build_idt,
-        idt::IDT,
-    },
+    int::{build_idt, idt::IDT},
     io::serial::{SerialWriter, write_hex},
 };
 

@@ -120,6 +120,7 @@ impl AcpiXsdp {
             checksum: scanner.read::<u8>().unwrap(),
             oem_id: scanner.read_var::<FixedString<6>, 6>().unwrap(),
             revision: scanner.read::<u8>().unwrap(),
+            #[allow(deprecated)] // we are aware it is deprecated; we are setting it for compat. reasons
             rsdt_address: scanner.read::<u32>().unwrap(),
             length: scanner.read::<u32>().unwrap(),
             xsdt_address: scanner.read::<u64>().unwrap(),
@@ -164,6 +165,8 @@ Extended Checksum: {}
             self.revision,
             self.checksum,
             self.oem_id,
+            #[allow(deprecated)]
+            // we are aware it is deprecated; we are using it for compat. reasons
             self.rsdt_address,
             self.length,
             self.xsdt_address,

@@ -3,7 +3,7 @@ use core::arch::asm;
 macro_rules! idt_append {
     ($idt:ident, $int:ident) => {
         $idt.append(crate::int::IDTEntry::new(
-            crate::int::vectors::$int as u32,
+            (crate::int::vectors::$int as *const u32) as u32,
             KERNEL_CS,
             INT_GATE,
         ))

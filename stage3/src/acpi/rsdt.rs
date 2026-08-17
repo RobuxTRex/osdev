@@ -3,7 +3,6 @@ use core::fmt::Display;
 use crate::{
     acpi::{SdtHeader, SdtStructure},
     construct_std_structure,
-    primitives::FixedString,
     scanner::Scanner,
 };
 
@@ -27,6 +26,11 @@ impl SdtStructure for SdtRsdt {
     construct_std_structure!();
 
     fn build_with_scanner(scanner: &mut Scanner) -> SdtRsdt {
+        let ptr = scanner.get_ref().unwrap();
+        if !Self::validate_address(ptr) {
+            panic!("invalid ptr to SdtHeader")
+        }
+
         let header = SdtHeader::build_with_scanner(scanner);
         SdtRsdt {
             tables: scanner.read::<u32>().unwrap() as *const u32,
