@@ -107,10 +107,10 @@ populate_bootinfo:
 
     ; set CPUID features
     cbyte   cpuid_supported, boot_info + BootInfo.cpuid
+    cbyte   cpuid_ext_supported, boot_info + BootInfo.cpuid_ext
     cdword  cpuid_max_leaf, boot_info + BootInfo.cpuid_max_leaf
     cdword  cpuid_features_edx, boot_info + BootInfo.cpuid_feat_edx
     cdword  cpuid_features_ecx, boot_info + BootInfo.cpuid_feat_ecx
-    cdword  cpuid_ext_supported, boot_info + BootInfo.cpuid_ext
     cdword  cpuid_ext_max_leaf, boot_info + BootInfo.cpuid_ext_max_leaf
     cdword  cpuid_ext_features_edx, boot_info + BootInfo.cpuid_ext_feat_edx
     cdword  cpuid_ext_features_ecx, boot_info + BootInfo.cpuid_ext_feat_ecx

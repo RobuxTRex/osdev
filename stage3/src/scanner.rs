@@ -1,0 +1,104 @@
+/// Trait that, when implemented, makes it accessible to be read by
+/// the [Scanner] using the appropriate [read](Scanner::read) function.
+///
+/// Note that this requires the type be statically sized.
+pub trait ScannerRead {
+    /// Constant size of his type, in bytes.
+    const SIZE: usize;
+
+    /// Converts the little-endian bytes supplied to this type.
+    ///
+    /// Note that this is functionally equivalent to the [from_le_bytes](usize::from_le_bytes) function
+    /// present on most primitive types.
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self;
+}
+
+/// Walks through a byte buffer, reading it sequentially, keeping a cursor
+/// to keep track of direction, and converting the read results to a defined
+/// type.
+pub struct Scanner<'a> {
+    bytes: &'a [u8],
+    position: usize,
+}
+
+impl<'a> Scanner<'a> {
+    /// Constructs a new [Scanner] using a supplied byte buffer.
+    pub fn new(bytes: &'a [u8]) -> Scanner<'a> {
+        Self { bytes, position: 0 }
+    }
+
+    /// Reads a constant number of bytes, `N`, from the buffer.
+    ///
+    /// An `Option<T>` is returned because there is no guarantee the buffer can supply `N`
+    /// bytes.
+    ///
+    /// ## Panics
+    /// This function can panic when:
+    /// - The position of the [Scanner] in the buffer overflows [the 32-bit unsigned integer limit](u32::MAX).
+    pub fn read_buffer<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let res = self.bytes.get(self.position..self.position + N);
+        if res.is_none() {
+            return None;
+        }
+
+        self.position += N;
+
+        let res = res.unwrap(); // unreachable panic
+        Some(res.try_into().unwrap()) // unreachable panic
+    }
+
+    /// Reads a [ScannerRead]-compatible type from the buffer.
+    ///
+    /// More specifically, the value of [Size](ScannerRead::SIZE) is used as the amount
+    /// of bytes to read, and the result is mapped to the supplied type using the
+    /// [casting function](ScannerRead::from_sized_le).
+    ///
+    /// An `Option<T>` is returned because there is no guarantee the buffer can supply `N`
+    /// bytes.
+    ///
+    /// ## Panics
+    /// Refer to [read_buffer](Self::read_buffer) for more information regarding panics.
+    pub fn read<T>(&mut self) -> Option<T>
+    where
+        T: ScannerRead,
+        [(); T::SIZE]:,
+    {
+        self.read_buffer::<{ T::SIZE }>()
+            .map(|b| T::from_sized_le(b))
+    }
+}
+
+// Implement the ScannerRead trait for primitive types
+
+impl ScannerRead for u32 {
+    const SIZE: usize = 4;
+
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self {
+        Self::from_le_bytes(bytes)
+    }
+}
+
+impl ScannerRead for u16 {
+    const SIZE: usize = 2;
+
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self {
+        Self::from_le_bytes(bytes)
+    }
+}
+
+impl ScannerRead for u8 {
+    const SIZE: usize = 1;
+
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self {
+        Self::from_le_bytes(bytes)
+    }
+}
+
+impl ScannerRead for bool {
+    const SIZE: usize = 1;
+
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self {
+        let val = bytes[0];
+        Self::try_from(val).expect("expected a valid byte representation of a bool")
+    }
+}

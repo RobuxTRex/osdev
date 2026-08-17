@@ -18,6 +18,7 @@ section .rodata
 
 section .data
     boot_drive: db 0
+    bootinfo_addr: dd 0
 
 section .text
 
@@ -48,7 +49,7 @@ main:
 
     ; populate boot info struct
     call    populate_bootinfo    ; call routine to populate; returns address in EAX
-    push    eax                  ; push address to stack; later restored in EBX
+    mov     dword [bootinfo_addr], eax
 
     ; == ENTERING PROTECTED MODE
     ; disable interrupts
@@ -61,9 +62,6 @@ main:
     mov     eax, cr0
     or      al, 1               ; set PE (Protection Enable) bit in CR0 (Control Register 0)
     mov     cr0, eax
-
-    ; restore address of boot info
-    pop     ebx
 
     jmp     0x08:p_gdt_flush    ; jump to the GDT flush
     ret                         ; unreachable !!
@@ -84,7 +82,7 @@ p_main:
     oserialstr32 .entry_str
 
     ; setup the stack
-    mov     esp, 0x7FFFF        ; grow the stack in the low memory area; directly below the EBDA at 0x80000
+    mov     esp, 0x7FFF0        ; grow the stack in the low memory area; directly below the EBDA at 0x80000
     mov     ebp, esp
 
     ; relocate stage 3
@@ -96,6 +94,13 @@ p_main:
 
     oserialstr32 .jump_str
     
+    mov     eax, BootInfo_size  ; move the size of the boot info struct into EAX
+    mov     ebx, [bootinfo_addr]
+
+    ; move into specific memory location to be read
+    mov     dword [0x50000], eax
+    mov     dword [0x50004], ebx
+
     jmp     0x100000            ; hand off to stage 3!!
     ; unreachable
 .hang:
