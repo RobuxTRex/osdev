@@ -1,6 +1,6 @@
-use core::fmt::Display;
+use core::fmt::{Display, Write};
 
-use crate::{primitives::FixedString, scanner::Scanner};
+use crate::{io::serial::SerialWriter, primitives::FixedString, scanner::Scanner};
 
 /// The starting address of the EBDA to scan for the RSDP.
 const RSDP_START_ADDRESS: usize = 0xE0000;
@@ -231,6 +231,9 @@ impl Display for Rsdp {
 ///
 /// If all these mechanisms fail, [None](Option::None) is returned.
 pub fn scan() -> Option<*const u8> {
+    let mut best = None;
+    let mut writer = SerialWriter;
+
     // Find the start of the EDBA.
     let ebda_segment = unsafe { core::ptr::read_unaligned(0x40E as *const u16) };
     // Check whether the EDBA has what we're looking for...
@@ -239,7 +242,11 @@ pub fn scan() -> Option<*const u8> {
         for address in (ebda_address..ebda_address + 1024).step_by(0x10) {
             let address = address as *const u8;
             if validate_address(address) {
-                return Some(address);
+                let revision = unsafe { *address.add(15) };
+                let _ = write!(writer, "candidate @ {:#x}, revision {}", address as usize, revision);
+                if best.is_none() || revision > 0 {
+                    best = Some(address);
+                }
             }
         }
     }
@@ -248,12 +255,16 @@ pub fn scan() -> Option<*const u8> {
     for address in (RSDP_START_ADDRESS..RSDP_END_ADDRESS).step_by(0x10) {
         let address = address as *const u8;
         if validate_address(address) {
-            return Some(address);
+            let revision = unsafe { *address.add(15) };
+            let _ = write!(writer, "candidate @ {:#x}, revision {}", address as usize, revision);
+            if best.is_none() || revision > 0 {
+                best = Some(address);
+            }
         }
     }
 
     // Couldn't find it :<
-    None
+    best
 }
 
 #[inline(always)]
