@@ -6,6 +6,7 @@ jmp main
 %include "features.asm"
 %include "info.asm"
 %include "log.asm"
+%include "devices/drive.asm"
 %include "devices/serial.asm"
 %include "memory/gdt.asm"
 
@@ -61,6 +62,9 @@ main:
     or      al, 1               ; set PE (Protection Enable) bit in CR0 (Control Register 0)
     mov     cr0, eax
 
+    ; restore address of boot info
+    pop     ebx
+
     jmp     0x08:p_gdt_flush    ; jump to the GDT flush
     ret                         ; unreachable !!
 
@@ -78,8 +82,25 @@ p_gdt_flush:
 
 p_main:
     oserialstr32 .entry_str
+
+    ; setup the stack
+    mov     esp, 0x7FFFF        ; grow the stack in the low memory area; directly below the EBDA at 0x80000
+    mov     ebp, esp
+
+    ; relocate stage 3
+    mov     esi, 0x20000
+    mov     edi, 0x100000
+    mov     ecx, (STAGE3_SECTORS * 512) / 4 ; dword count
+    cld                         ; ensure forward direction
+    rep     movsd
+
+    oserialstr32 .jump_str
+    
+    jmp     0x100000            ; hand off to stage 3!!
+    ; unreachable
 .hang:
     hlt
     jmp     .hang
 
 .entry_str: db "Jumped into protected mode! We are now preparing to jump to stage 3...", 0x0D, 0x0A, 0
+.jump_str: db "Now jumping to stage 3 of the bootloader!", 0x0D, 0x0A, 0

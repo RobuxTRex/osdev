@@ -1,14 +1,22 @@
 all: build link
 debug: builddebug link
 
-# replace line 2 with -fda target/os.img to boot from floppy
-# append -S to not start guest until gdb says so
+
 run: all
 	qemu-system-i386 \
 		-drive file=target/os.img,format=raw \
 		-serial stdio \
 		-display sdl \
 		-s
+
+# replace line 2 with -fda target/os.img to boot from floppy
+# append -S to not start guest until gdb says so
+rundebug: all
+	qemu-system-i386 \
+		-drive file=target/os.img,format=raw \
+		-serial stdio \
+		-display sdl \
+		-s -S
 
 run64: all
 	qemu-system-x86_64 \

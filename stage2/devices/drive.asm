@@ -18,7 +18,7 @@ section .text
 ; the amount of sectors to read to load stage 3
 %define STAGE3_SECTORS 0x40
 ; stage 1 + stage 2 sectors (1 + 8) -> 9 
-%define STAGE3_START_LBA 0x09
+%define STAGE3_START_LBA 0x11
 
 ;
 ; get_drive_extensions: gets drive extensions for the boot drive using a BIOS interrupt.
