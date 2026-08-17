@@ -14,7 +14,7 @@ use io::serial::write_serial;
 use core::{arch::asm, fmt::Write, panic::PanicInfo};
 
 use crate::{
-    acpi::rsdp::Rsdp,
+    acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt},
     info::BootInfo,
     io::serial::{SerialWriter, write_hex},
 };
@@ -45,6 +45,16 @@ pub extern "C" fn _start() -> ! {
     // scan for the RSDP
     let rsdp = Rsdp::scan().expect("expected an RSDP pointer");
     let _ = write!(writer, "{}", rsdp);
+
+    match rsdp {
+        Rsdp::V1(v) => {
+            let rsdt = SdtRsdt::build(v.rsdt_address as *const u8);
+            let _ = write!(writer, "{}", rsdt);
+        }
+        Rsdp::V2(v) => {
+            let _ = write!(writer, "XSDP is not supported, yet");
+        }
+    }
 
     loop {
         unsafe { asm!("hlt") }

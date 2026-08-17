@@ -1,22 +1,14 @@
 use core::fmt::{Display, Write};
 
-use crate::{io::serial::SerialWriter, primitives::FixedString, scanner::Scanner};
+use crate::{
+    acpi::sdt::verify_checksum, construct_sdt_structure_no_validation, io::serial::SerialWriter,
+    primitives::FixedString, scanner::Scanner,
+};
 
 /// The starting address of the EBDA to scan for the RSDP.
 const RSDP_START_ADDRESS: usize = 0xE0000;
 /// The ending address of the EBDA to scan for the RSDP.
 const RSDP_END_ADDRESS: usize = 0xFFFFF;
-
-/// Trait presenting a data structure representing a version of the RSDP, as outlined
-/// by ACPI v6.4.
-///
-/// Currently the only implementors are [AcpiRsdp], for v1.0, and [AcpiXsdp], for v2.0+.
-pub trait AcpiRsdpDataStructure: Sized {
-    /// The raw size, in bytes, of this data structure in its raw/C form.
-    const RAW_SIZE: usize;
-
-    fn build(ptr: *const u8) -> Self;
-}
 
 /// Data structure, as defined in the ACPI specification (version 1.0)
 /// of the RSDP.
@@ -78,7 +70,7 @@ pub enum Rsdp {
     V2(AcpiXsdp),
 }
 
-impl AcpiRsdpDataStructure for AcpiRsdp {
+impl AcpiRsdp {
     // char Signature[8]; -> 8 [8]
     // uint8_t Checksum; -> 1 [9]
     // char OEMID[6]; -> 6 [15]
@@ -86,13 +78,9 @@ impl AcpiRsdpDataStructure for AcpiRsdp {
     // uint32_t RsdtAddress; -> 4 [20]
     const RAW_SIZE: usize = 20;
 
-    fn build(ptr: *const u8) -> AcpiRsdp {
-        // Retrieve the boot info bytes from the provided ptr
-        let bytes = unsafe { core::slice::from_raw_parts(ptr, Self::RAW_SIZE) };
+    construct_sdt_structure_no_validation!();
 
-        // Construct a scanner instance with our retrieved bytes
-        let mut scanner = Scanner::new(bytes);
-
+    fn build_with_scanner(scanner: &mut Scanner) -> AcpiRsdp {
         let signature = scanner.read_var::<FixedString<8>, 8>().unwrap();
         if signature.as_str() != "RSD PTR " {
             panic!("expected a valid ACPI RSDP signature");
@@ -107,7 +95,7 @@ impl AcpiRsdpDataStructure for AcpiRsdp {
     }
 }
 
-impl AcpiRsdpDataStructure for AcpiXsdp {
+impl AcpiXsdp {
     // char Signature[8]; -> 8 [8]
     // uint8_t Checksum; -> 1 [9]
     // char OEMID[6]; -> 6 [15]
@@ -120,13 +108,9 @@ impl AcpiRsdpDataStructure for AcpiXsdp {
     // uint8_t reserved[3]; -> 3 [36]
     const RAW_SIZE: usize = 36;
 
-    fn build(ptr: *const u8) -> AcpiXsdp {
-        // Retrieve the boot info bytes from the provided ptr
-        let bytes = unsafe { core::slice::from_raw_parts(ptr, Self::RAW_SIZE) };
+    construct_sdt_structure_no_validation!();
 
-        // Construct a scanner instance with our retrieved bytes
-        let mut scanner = Scanner::new(bytes);
-
+    fn build_with_scanner(scanner: &mut Scanner) -> AcpiXsdp {
         let signature = scanner.read_var::<FixedString<8>, 8>().unwrap();
         if signature.as_str() != "RSD PTR " {
             panic!("expected a valid ACPI RSDP signature");
@@ -243,7 +227,11 @@ pub fn scan() -> Option<*const u8> {
             let address = address as *const u8;
             if validate_address(address) {
                 let revision = unsafe { *address.add(15) };
-                let _ = write!(writer, "candidate @ {:#x}, revision {}", address as usize, revision);
+                let _ = write!(
+                    writer,
+                    "candidate @ {:#x}, revision {}",
+                    address as usize, revision
+                );
                 if best.is_none() || revision > 0 {
                     best = Some(address);
                 }
@@ -256,7 +244,11 @@ pub fn scan() -> Option<*const u8> {
         let address = address as *const u8;
         if validate_address(address) {
             let revision = unsafe { *address.add(15) };
-            let _ = write!(writer, "candidate @ {:#x}, revision {}", address as usize, revision);
+            let _ = write!(
+                writer,
+                "candidate @ {:#x}, revision {}",
+                address as usize, revision
+            );
             if best.is_none() || revision > 0 {
                 best = Some(address);
             }
@@ -295,9 +287,4 @@ fn validate_address(ptr: *const u8) -> bool {
 
     // Done!
     true
-}
-
-#[inline(always)]
-fn verify_checksum(bytes: &[u8]) -> bool {
-    bytes.iter().fold(0u8, |sum, &byte| sum.wrapping_add(byte)) == 0
 }
