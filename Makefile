@@ -23,6 +23,7 @@ run64: all
 		-drive file=target/os.img,format=raw \
 		-serial stdio \
 		-display sdl \
+		-M q35 \
 		-s
 
 build:

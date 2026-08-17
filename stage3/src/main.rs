@@ -2,9 +2,11 @@
 #![no_main]
 #![feature(generic_const_exprs)]
 
+mod acpi;
 mod info;
 mod io;
 mod mem;
+mod primitives;
 mod scanner;
 
 use io::serial::write_serial;
@@ -12,6 +14,7 @@ use io::serial::write_serial;
 use core::{arch::asm, fmt::Write, panic::PanicInfo};
 
 use crate::{
+    acpi::rsdp::Rsdp,
     info::BootInfo,
     io::serial::{SerialWriter, write_hex},
 };
@@ -39,6 +42,10 @@ pub extern "C" fn _start() -> ! {
     // write a funky message to serial!!
     write_serial("hello world :3\r\n");
 
+    // scan for the RSDP
+    let rsdp = Rsdp::scan().expect("expected an RSDP pointer");
+    let _ = write!(writer, "{}", rsdp);
+
     loop {
         unsafe { asm!("hlt") }
     }
@@ -52,6 +59,8 @@ fn panic(info: &PanicInfo) -> ! {
     if let Some(location) = info.location() {
         let _ = write!(writer, " at {}:{}", location.file(), location.line());
     }
+
+    let _ = write!(writer, "\r\n");
 
     // forever hlt if a panic occurs
     loop {

@@ -2,8 +2,10 @@
 /// the [Scanner] using the appropriate [read](Scanner::read) function.
 ///
 /// Note that this requires the type be statically sized.
+/// For dynamically-sized types (DSTs), refer to the appropriate variable
+/// version of this trait, [ScannerReadVar].
 pub trait ScannerRead {
-    /// Constant size of his type, in bytes.
+    /// Constant size of this type, in bytes.
     const SIZE: usize;
 
     /// Converts the little-endian bytes supplied to this type.
@@ -11,6 +13,17 @@ pub trait ScannerRead {
     /// Note that this is functionally equivalent to the [from_le_bytes](usize::from_le_bytes) function
     /// present on most primitive types.
     fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self;
+}
+
+/// Trait that, when implemented, makes it accessible to be read by
+/// the [Scanner] using the appropriate [read](Scanner::read) function.
+///
+/// Note that this trait is designed for DSTs whereby the size is known
+/// at compile time, such as a [FixedString](crate::primitives::FixedString).
+/// For primitives and other statically-sized types, refer to [ScannerRead] instead.
+pub trait ScannerReadVar<const N: usize> {
+    /// Converts the little-endian bytes supplied to this type.
+    fn from_sized_le(bytes: [u8; N]) -> Self;
 }
 
 /// Walks through a byte buffer, reading it sequentially, keeping a cursor
@@ -66,9 +79,35 @@ impl<'a> Scanner<'a> {
         self.read_buffer::<{ T::SIZE }>()
             .map(|b| T::from_sized_le(b))
     }
+
+    /// Reads a [ScannerReadVar]-compatible type from the buffer.
+    ///
+    /// More specifically, the value of `N` is used as the amount
+    /// of bytes to read, and the result is mapped to the supplied type using the
+    /// [casting function](ScannerRead::from_sized_le).
+    ///
+    /// An `Option<T>` is returned because there is no guarantee the buffer can supply `N`
+    /// bytes.
+    ///
+    /// ## Panics
+    /// Refer to [read_buffer](Self::read_buffer) for more information regarding panics.
+    pub fn read_var<T, const N: usize>(&mut self) -> Option<T>
+    where
+        T: ScannerReadVar<N>,
+    {
+        self.read_buffer::<N>().map(|b| T::from_sized_le(b))
+    }
 }
 
-// Implement the ScannerRead trait for primitive types
+// Implement the ScannerRead trait for static-sized types
+
+impl ScannerRead for u64 {
+    const SIZE: usize = 8;
+
+    fn from_sized_le(bytes: [u8; Self::SIZE]) -> Self {
+        Self::from_le_bytes(bytes)
+    }
+}
 
 impl ScannerRead for u32 {
     const SIZE: usize = 4;
