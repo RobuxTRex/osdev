@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 #![feature(abi_x86_interrupt)]
+#![feature(const_default)]
 #![feature(const_trait_impl)]
 #![feature(generic_const_exprs)]
 #![feature(stmt_expr_attributes)]
@@ -22,6 +23,7 @@ use crate::{
     info::BootInfo,
     int::{build_idt, idt::IDT},
     io::{
+        drive::ata::controller,
         pci,
         serial::{SerialWriter, write_hex},
     },
@@ -77,9 +79,20 @@ pub extern "C" fn _start() -> ! {
         }
     }
 
-    // enumerate PCI devices
+    // enumerate PCI devices and address ATA controllers
     pci::start_enumeration();
 
+    // check the result
+    let drives = controller::get_controllers();
+    let length = drives.length();
+
+    let _ = write!(
+        writer,
+        "[ATA] Successfully probed {} ATA controller PCI device(s)!\n",
+        length
+    );
+
+    // hang
     loop {
         unsafe { asm!("hlt") }
     }

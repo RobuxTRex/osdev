@@ -1,6 +1,10 @@
 use core::fmt::Write;
 
 use crate::io::{
+    drive::ata::{
+        controller::{self, AtaController},
+        mode::{AtaDriveMode, AtaNativeDriveMode},
+    },
     pci::{
         address::PciAddress,
         config::header::{GenericPciHeader, PciBridgeHeader, PciHeaderKind},
@@ -61,24 +65,57 @@ fn process_device(header: GenericPciHeader) {
     let mut writer = SerialWriter;
     let _ = write!(
         writer,
-        "[PCI] Enumerated PCI device of class {} and subclass {}, located at B:S:F={}:{}:{}\n",
+        "[PCI] Enumerated PCI device of class {} and subclass {}, located at B:S:F={}:{}:{}.\n",
         class, subclass, address.bus, address.slot, address.function
     );
 
+    // check whether the device is an ATA storage controller
     if class != 0x01 || subclass != 0x01 {
         return; // it is NOT a mass storage device
     }
 
-    // read PCI config space to get BARs
-    let bar0 = header.read::<0, 4>(0x10); // Primary channel base
-    let bar2 = header.read::<0, 4>(0x18); // Secondary channel base
+    // read the PROG IF byte to determine which BARs are supported
+    let prog_if = header.prog_if();
 
-    let primary = (bar0 & 0xFFFC) as u16;
-    let secondary = (bar2 & 0xFFFC) as u16;
+    // read all four BARs IF they are supported
+    let ports = if prog_if & 0b00001111 == 0b00001111 {
+        // get BARs
+        let bar0 = header.read::<0, 4>(0x10); // Primary channel base
+        let bar1 = header.read::<0, 4>(0x14); // Primary channel control
+        let bar2 = header.read::<0, 4>(0x18); // Secondary channel base
+        let bar3 = header.read::<0, 4>(0x1C); // Secondary channel control
 
-    let _ = write!(
-        writer,
-        "[PCI] The ATA storage device is located at P:S={}:{}\n",
-        primary, secondary
-    );
+        // apply masks
+        let primary_base = (bar0 & 0xFFFC) as u16;
+        let primary_control = (bar1 & 0xFFFC) as u16;
+        let secondary_base = (bar2 & 0xFFFC) as u16;
+        let secondary_control = (bar3 & 0xFFFC) as u16;
+
+        // write result to serial
+        let _ = write!(
+            writer,
+            "[PCI] The ATA controllers's IO ports are P:S={}:{}!\n",
+            primary_base, secondary_base
+        );
+
+        // construct the native drive mode with our masked BARs
+        AtaDriveMode::Native(AtaNativeDriveMode {
+            primary_base,
+            primary_control,
+            secondary_base,
+            secondary_control,
+        })
+    } else {
+        // write result to serial
+        let _ = writer.write_str("[PCI] The ATA controller's IO ports are the legacy PIO ports.\n");
+
+        // set the legacy drive mode
+        AtaDriveMode::Legacy
+    };
+
+    // construct a controller instance with the data we've just gathered
+    let controller = AtaController::new(ports);
+
+    // add it to the controller list!
+    controller::add_controller(controller);
 }
