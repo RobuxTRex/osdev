@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 #![feature(abi_x86_interrupt)]
+#![feature(const_trait_impl)]
 #![feature(generic_const_exprs)]
 #![feature(stmt_expr_attributes)]
 
@@ -20,7 +21,10 @@ use crate::{
     acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt},
     info::BootInfo,
     int::{build_idt, idt::IDT},
-    io::serial::{SerialWriter, write_hex},
+    io::{
+        pci,
+        serial::{SerialWriter, write_hex},
+    },
 };
 
 static mut IDT_TABLE: LazyCell<IDT<64>> = LazyCell::new(|| IDT::new());
@@ -72,6 +76,9 @@ pub extern "C" fn _start() -> ! {
             let _ = write!(writer, "XSDP is not supported, yet");
         }
     }
+
+    // enumerate PCI devices
+    pci::start_enumeration();
 
     loop {
         unsafe { asm!("hlt") }

@@ -216,7 +216,7 @@ impl Display for Rsdp {
 /// XSDP signature is also verified. Upon verification, the pointer to the scanned RSDP/XSDP
 /// is returned.
 ///
-/// If all these mechanisms fail, [None](Option::None) is returned.
+/// If all these mechanisms fail, [None] is returned.
 pub fn scan() -> Option<*const u8> {
     let mut best = None;
     let mut writer = SerialWriter;
