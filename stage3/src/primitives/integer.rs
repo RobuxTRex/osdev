@@ -18,7 +18,7 @@ macro_rules! uni {
 
 /// Describes an unsigned integer that is natively available
 /// on this platform (<= 32 bits).
-pub const trait UnsignedNativeInteger : Shr + Shl + Sized {
+pub const trait UnsignedNativeInteger: Shr + Shl + Sized {
     /// Size of this primitive, in bytes.
     const SIZE: u8;
 

@@ -2,8 +2,9 @@ use core::fmt::Write;
 
 use crate::io::{
     drive::ata::{
-        controller::{self, AtaController},
-        mode::{AtaDriveMode, AtaNativeDriveMode},
+        controller::{self, AtaMasterController},
+        drive::AtaController,
+        port::AtaDrivePorts,
     },
     pci::{
         address::PciAddress,
@@ -98,24 +99,31 @@ fn process_device(header: GenericPciHeader) {
             primary_base, secondary_base
         );
 
-        // construct the native drive mode with our masked BARs
-        AtaDriveMode::Native(AtaNativeDriveMode {
-            primary_base,
-            primary_control,
-            secondary_base,
-            secondary_control,
-        })
+        // construct the native controller ports with our masked BARs
+        (
+            AtaDrivePorts {
+                base: primary_base,
+                control: primary_control,
+            },
+            AtaDrivePorts {
+                base: secondary_base,
+                control: secondary_control,
+            },
+        )
     } else {
         // write result to serial
         let _ = writer.write_str("[PCI] The ATA controller's IO ports are the legacy PIO ports.\n");
 
-        // set the legacy drive mode
-        AtaDriveMode::Legacy
+        // set the legacy drive ports
+        (AtaDrivePorts::default(true), AtaDrivePorts::default(false))
     };
 
-    // construct a controller instance with the data we've just gathered
-    let controller = AtaController::new(ports);
+    let primary = AtaController::new(ports.0);
+    let secondary = AtaController::new(ports.1);
 
-    // add it to the controller list!
-    controller::add_controller(controller);
+    // construct a master controller instance with the two controllers
+    let master = AtaMasterController::new(primary, secondary);
+
+    // add it to the master controller list!
+    controller::add_controller(master);
 }

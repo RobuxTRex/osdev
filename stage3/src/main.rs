@@ -1,8 +1,10 @@
 #![no_std]
 #![no_main]
 #![feature(abi_x86_interrupt)]
+#![feature(const_cmp)]
 #![feature(const_default)]
 #![feature(const_trait_impl)]
+#![feature(derive_const)]
 #![feature(generic_const_exprs)]
 #![feature(stmt_expr_attributes)]
 
@@ -19,8 +21,13 @@ use io::serial::write_serial;
 use core::{arch::asm, cell::LazyCell, fmt::Write, panic::PanicInfo};
 
 use crate::{
-    acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt}, info::BootInfo, int::{build_idt, idt::IDT}, io::{
-        drive::ata::controller, pci, serial::{SerialWriter, convert_hex},
+    acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt},
+    info::BootInfo,
+    int::{build_idt, idt::IDT},
+    io::{
+        drive::ata::controller,
+        pci,
+        serial::{SerialWriter, convert_hex},
     },
 };
 
@@ -38,7 +45,11 @@ pub extern "C" fn _start() -> ! {
     let bootinfo_size = unsafe { core::ptr::read(0x50000 as *const u32) };
     let bootinfo_addr = unsafe { core::ptr::read(0x50004 as *const u32) };
 
-    let _ = write!(writer, "Boot Info Address = {}\n", convert_hex(bootinfo_addr));
+    let _ = write!(
+        writer,
+        "Boot Info Address = {}\n",
+        convert_hex(bootinfo_addr)
+    );
     let _ = write!(writer, "Boot Info Size = {}\n", convert_hex(bootinfo_size));
 
     let bootinfo = BootInfo::build(bootinfo_addr as *const u8, bootinfo_size as usize);
