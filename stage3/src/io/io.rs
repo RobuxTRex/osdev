@@ -2,12 +2,12 @@
 #[macro_export]
 macro_rules! outb {
     ($port:expr, $value:expr) => {
-        unsafe { 
+        unsafe {
             core::arch::asm!(
-                "out dx, al", 
-                in("dx") $port, 
+                "out dx, al",
+                in("dx") $port,
                 in("al") $value,
-            ); 
+            );
         };
     };
 }
@@ -16,12 +16,12 @@ macro_rules! outb {
 #[macro_export]
 macro_rules! outw {
     ($port:expr, $value:expr) => {
-        unsafe { 
+        unsafe {
             core::arch::asm!(
-                "out dx, ax", 
-                in("dx") $port, 
+                "out dx, ax",
+                in("dx") $port,
                 in("ax") $value,
-            ); 
+            );
         };
     };
 }
@@ -30,12 +30,12 @@ macro_rules! outw {
 #[macro_export]
 macro_rules! outd {
     ($port:expr, $value:expr) => {
-        unsafe { 
+        unsafe {
             core::arch::asm!(
-                "out dx, eax", 
-                in("dx") $port, 
+                "out dx, eax",
+                in("dx") $port,
                 in("eax") $value,
-            ); 
+            );
         };
     };
 }
@@ -46,7 +46,7 @@ macro_rules! inb {
     ($port:expr) => {{
         let result: u8;
         unsafe {
-            asm!(
+            core::arch::asm!(
                 "in al, dx",
                 in("dx") $port,
                 out("al") result,
@@ -62,7 +62,7 @@ macro_rules! inw {
     ($port:expr) => {{
         let result: u16;
         unsafe {
-            asm!(
+            core::arch::asm!(
                 "in ax, dx",
                 in("dx") $port,
                 out("ax") result,
@@ -78,7 +78,7 @@ macro_rules! ind {
     ($port:expr) => {{
         let result: u32;
         unsafe {
-            asm!(
+            core::arch::asm!(
                 "in eax, dx",
                 in("dx") $port,
                 out("eax") result,
