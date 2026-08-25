@@ -1,5 +1,7 @@
 use core::arch::asm;
 
+use crate::{ind, outb, outd};
+
 const CONFIG_ADDRESS_PORT: u32 = 0xCF8;
 const CONFIG_DATA_PORT: u32 = 0xCFC;
 
@@ -32,25 +34,12 @@ impl PciConfigRead {
         // 31 = enable bit (always set)
         let address =
             ((bus << 16) | (slot << 11) | (func << 8) | (offset & 0xFC)) as u32 | 0x80000000;
-        unsafe {
-            asm!(
-                "out dx, eax",
-                in("edx") CONFIG_ADDRESS_PORT,
-                in("eax") address,
-            );
-        };
+        outd!(CONFIG_ADDRESS_PORT, address);
 
         Self::io_wait(); // small delay to give slow systems time
 
         // Read out the dword result from the data port (register contents)
-        let result: u32;
-        unsafe {
-            asm!(
-                "in eax, dx",
-                in("edx") CONFIG_DATA_PORT,
-                out("eax") result,
-            );
-        };
+        let result = ind!(CONFIG_DATA_PORT);
 
         Self(result)
     }
@@ -123,13 +112,7 @@ impl PciConfigRead {
 
     #[inline(always)]
     fn io_wait() {
-        unsafe {
-            asm!(
-                "out dx, al",
-                in("edx") 0x80,
-                in("al") 0u8,
-            );
-        }
+        outb!(0x80, 0u8);
     }
 }
 

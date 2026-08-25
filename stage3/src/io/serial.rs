@@ -1,4 +1,6 @@
-use core::{arch::asm, fmt::Write};
+use core::fmt::Write;
+
+use crate::outb;
 
 /// The I/O port of which the COM1 serial interface can be found.
 const COM1_PORT: u16 = 0x3F8;
@@ -12,7 +14,7 @@ pub struct SerialWriter;
 pub fn write_serial(s: &str) {
     // Output string contents
     for byte in s.bytes() {
-        unsafe { outb(COM1_PORT, byte) }; // COM1
+        outb!(COM1_PORT, byte); // COM1
     }
 }
 
@@ -34,10 +36,6 @@ pub fn write_hex(val: u32) {
     }
 
     write_serial("\r\n");
-}
-
-unsafe fn outb(port: u16, val: u8) {
-    unsafe { asm!("out dx, al", in("dx") port, in("al") val) };
 }
 
 impl Write for SerialWriter {
