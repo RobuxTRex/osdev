@@ -32,3 +32,12 @@ impl<const N: usize> Display for FixedString<N> {
         write!(f, "{}", self.as_str())
     }
 }
+
+impl<const N: usize> From<[u8; N]> for FixedString<N> {
+    fn from(value: [u8; N]) -> Self {
+        Self {
+            buffer: value,
+            length: N,
+        }
+    }
+}

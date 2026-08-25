@@ -19,13 +19,8 @@ use io::serial::write_serial;
 use core::{arch::asm, cell::LazyCell, fmt::Write, panic::PanicInfo};
 
 use crate::{
-    acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt},
-    info::BootInfo,
-    int::{build_idt, idt::IDT},
-    io::{
-        drive::ata::controller,
-        pci,
-        serial::{SerialWriter, write_hex},
+    acpi::{SdtStructure, rsdp::Rsdp, rsdt::SdtRsdt}, info::BootInfo, int::{build_idt, idt::IDT}, io::{
+        drive::ata::controller, pci, serial::{SerialWriter, convert_hex},
     },
 };
 
@@ -36,19 +31,19 @@ static mut IDT_TABLE: LazyCell<IDT<64>> = LazyCell::new(|| IDT::new());
 pub extern "C" fn _start() -> ! {
     // stage2 jumps here after enabling 32-bit protected mode
 
+    // create a new serial writer for serial writing purposes
+    let mut writer = SerialWriter;
+
     // Read the boot info size and address values
     let bootinfo_size = unsafe { core::ptr::read(0x50000 as *const u32) };
     let bootinfo_addr = unsafe { core::ptr::read(0x50004 as *const u32) };
 
-    write_serial("Boot Info Address = ");
-    write_hex(bootinfo_addr);
-    write_serial("Boot Info Size = ");
-    write_hex(bootinfo_size);
+    let _ = write!(writer, "Boot Info Address = {}\n", convert_hex(bootinfo_addr));
+    let _ = write!(writer, "Boot Info Size = {}\n", convert_hex(bootinfo_size));
 
     let bootinfo = BootInfo::build(bootinfo_addr as *const u8, bootinfo_size as usize);
 
     // write the boot info!!
-    let mut writer = SerialWriter;
     let _ = write!(writer, "{}", bootinfo);
 
     // initialize the IDT
