@@ -16,7 +16,7 @@ section .text
 ; this addresses the segment; the physical address is 0x20000
 %define STAGE3_TEMP_SEGMENT 0x2000
 ; the amount of sectors to read to load stage 3
-%define STAGE3_SECTORS 0x40
+%define STAGE3_SECTORS 0x80
 ; stage 1 + stage 2 sectors (1 + 8) -> 9 
 %define STAGE3_START_LBA 0x11
 
