@@ -2,10 +2,12 @@
 #![no_main]
 #![feature(abi_x86_interrupt)]
 #![feature(const_cmp)]
+#![feature(const_convert)]
 #![feature(const_default)]
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
 #![feature(generic_const_exprs)]
+#![feature(int_roundings)]
 #![feature(stmt_expr_attributes)]
 
 mod acpi;
@@ -25,7 +27,7 @@ use crate::{
     info::BootInfo,
     int::{build_idt, idt::IDT},
     io::{
-        drive::ata::controller,
+        drive::ata::master,
         pci,
         serial::{SerialWriter, convert_hex},
     },
@@ -89,7 +91,7 @@ pub extern "C" fn _start() -> ! {
     pci::start_enumeration();
 
     // check the result
-    let drives = controller::get_controllers();
+    let drives = master::get_controllers();
     let length = drives.length();
 
     let _ = write!(

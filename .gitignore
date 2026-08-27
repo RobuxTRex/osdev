@@ -3,3 +3,6 @@ target
 *.bin
 *.lst
 *.dlog
+
+# too big for LFS
+images/*.img

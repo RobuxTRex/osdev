@@ -3,7 +3,8 @@ use core::fmt::Write;
 use crate::{
     io::{
         drive::ata::{
-            drive::{AtaController, AtaDriveKind},
+            commands::AtaCommandResult,
+            controller::{AtaController, AtaDriveKind},
             poll,
         },
         serial::SerialWriter,
@@ -27,7 +28,7 @@ impl AtaCommand for AtaCommandDriveSelect {
 
     type Params = AtaDriveKind;
 
-    fn execute(controller: &AtaController, drive: Self::Params) -> Self {
+    fn execute(controller: &mut AtaController, drive: Self::Params) -> AtaCommandResult<Self> {
         // select drive
         let value = 0xA0 | ((drive as u8) << 4);
         outb!(controller.ports.base + Self::PORT, value);
@@ -42,6 +43,6 @@ impl AtaCommand for AtaCommandDriveSelect {
         // wait for >400ns to allow time for a voltage shift
         poll::ata_wait(controller.ports.control);
 
-        AtaCommandDriveSelect
+        Ok(AtaCommandDriveSelect)
     }
 }

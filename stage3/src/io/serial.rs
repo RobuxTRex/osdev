@@ -33,7 +33,10 @@ pub fn write_serial(s: &str) {
 /// Writes the result of [convert_hex] to serial, appending a newline.
 ///
 /// The result returned is the result of the final `write!` call.
-pub fn write_hex(value: u32) -> core::fmt::Result {
+pub fn write_hex<T: UnsignedNativeInteger>(value: T) -> core::fmt::Result
+where
+    [(); (2 + (T::SIZE * 2)) as usize]:,
+{
     let hex = convert_hex(value);
 
     let mut writer = SerialWriter;

@@ -1,6 +1,6 @@
 use core::fmt::Display;
 
-use crate::io::serial::{convert_hex, write_hex};
+use crate::io::serial::convert_hex;
 
 pub const ATA_PRIMARY_BASE: u16 = 0x1F0;
 pub const ATA_PRIMARY_CONTROL: u16 = 0x3F6;

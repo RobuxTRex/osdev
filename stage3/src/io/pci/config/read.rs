@@ -1,5 +1,3 @@
-use core::arch::asm;
-
 use crate::{ind, outb, outd};
 
 const CONFIG_ADDRESS_PORT: u32 = 0xCF8;

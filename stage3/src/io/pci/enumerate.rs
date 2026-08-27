@@ -2,8 +2,8 @@ use core::fmt::Write;
 
 use crate::io::{
     drive::ata::{
-        controller::{self, AtaMasterController},
-        drive::AtaController,
+        controller::AtaController,
+        master::{self, AtaMasterController},
         port::AtaDrivePorts,
     },
     pci::{
@@ -125,5 +125,5 @@ fn process_device(header: GenericPciHeader) {
     let master = AtaMasterController::new(primary, secondary);
 
     // add it to the master controller list!
-    controller::add_controller(master);
+    master::add_controller(master);
 }

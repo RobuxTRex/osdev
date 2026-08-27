@@ -18,13 +18,26 @@ rundebug: all
 		-display sdl \
 		-s -S
 
+# 		-drive id=ssd,file=images/ssd.img,format=raw,if=none \
+		-device ich9-ahci,id=ahci \
+		-device ide-hd,drive=ssd,bus=ahci.0 \
+
 run64: all
 	qemu-system-x86_64 \
 		-drive file=target/os.img,format=raw \
+		-drive id=hdd,file=images/hdd.img,format=raw,if=none \
+		-device ide-hd,drive=hdd \
 		-serial stdio \
 		-display sdl \
-		-M q35 \
 		-s
+
+images:
+	mkdir images
+	qemu-img create -f raw images/hdd.img 1G
+	qemu-img create -f raw images/ssd.img 4G
+
+	qemu-img info images/hdd.img
+	qemu-img info images/ssd.img
 
 build:
 	nasm -f bin stage1/boot.asm -o target/first.bin

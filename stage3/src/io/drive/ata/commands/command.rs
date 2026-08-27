@@ -1,4 +1,8 @@
-use crate::io::drive::ata::drive::AtaController;
+use core::fmt::Display;
+
+use crate::io::drive::ata::{commands::AtaCommandIdentifyError, controller::AtaController};
+
+pub type AtaCommandResult<T> = Result<T, AtaCommandError>;
 
 /// Allows a struct to be used as a method of executing a specific
 /// ATA command.
@@ -28,5 +32,23 @@ pub const trait AtaCommand {
     /// with multiple fields.
     type Params;
 
-    fn execute(controller: &AtaController, params: Self::Params) -> Self;
+    fn execute(controller: &mut AtaController, params: Self::Params) -> AtaCommandResult<Self>
+    where
+        Self: Sized;
+}
+
+pub enum AtaCommandError {
+    Identify(AtaCommandIdentifyError),
+    Timeout,
+    Unknown,
+}
+
+impl Display for AtaCommandError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Identify(i) => i.fmt(f),
+            Self::Timeout => write!(f, "[ATA] A bit polling loop timed out.\n"),
+            Self::Unknown => write!(f, "[ATA] An unknown ATA command error occurred!\n"),
+        }
+    }
 }

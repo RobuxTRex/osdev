@@ -1,139 +1,158 @@
-use core::cell::{Cell, UnsafeCell};
+use core::fmt::{Display, Write};
 
-use crate::io::drive::ata::drive::AtaController;
+use crate::io::{
+    drive::ata::{
+        commands::{AtaCommand, AtaCommandDriveSelect, AtaCommandIdentify, AtaCommandReset},
+        drive::AtaDrive,
+        port::AtaDrivePorts,
+    },
+    serial::SerialWriter,
+};
 
-/// Represents an IDE controller discovered through PCI probing.
+/// Represents an ATA controller.
 ///
-/// Within this controller, dubbed a `Master` controller, there are two
-/// [ATA Controllers](AtaController) present, each containing up to two
-/// drives, a `Master` and `Slave` respectively.
+/// This is discovered through PCI, where an IDE controller contains both a
+/// primary and secondary ATA controller. Each ATA controller can then contain
+/// two drives, meaning every IDE controller can provide an interface to up to
+/// four drives.
+///
+/// Only one drive may be active at a time on an ATA controller.
 #[derive(Clone, Copy)]
-pub struct AtaMasterController {
-    /// The primary ATA controller present on this master.
-    pub primary: AtaController,
-
-    /// The secondary ATA controller present on this master.
-    pub secondary: AtaController,
-
-    /// Whether this master is `null` or not.
+pub struct AtaController {
+    /// The drives present on this controller.
     ///
-    /// This field is determined by how the master instance is constructed, with it either
-    /// being supplied with values from the [new function](AtaMasterController::new), or bogus values
-    /// from the [default function](AtaMasterController::default).
+    /// No amount of drives are guaranteed to be present, as a controller may
+    /// fullfil both potential drives, one, or neither.
+    pub drives: [Option<AtaDrive>; 2],
+
+    /// Determines which I/O ports to target against in order
+    /// to interface with this [AtaController].
+    pub ports: AtaDrivePorts,
+
+    /// Whether the `Master` or `Slave` drive is currently active on this
+    /// controller.
     ///
-    /// Functions retrieving masters from the associated [AtaMasterControllerTable] may utilise this
-    /// value to decide whether to return [None] or a [Some] value containing the target controller.
-    null: bool,
+    /// This is primarily used to cache the result of a `DRIVE SELECT` command,
+    /// reducing wasted CPU cycles by preventing a redundant call if the required
+    /// drive is already selected.
+    pub active: AtaDriveKind,
 }
 
-pub struct AtaMasterControllerTable<const N: usize> {
-    entries: UnsafeCell<[AtaMasterController; N]>,
-    cursor: Cell<usize>,
+/// The currently selected drive kind on an [AtaController].
+///
+/// ATA controllers may only have one of two drives active at one time,
+/// with their names being conventially [Master](AtaDriveKind::Master) and
+/// [Slave](AtaDriveKind::Slave) respectively.
+#[derive_const(Default, PartialEq, Eq)]
+#[derive(Clone, Copy)]
+pub enum AtaDriveKind {
+    #[default]
+    Master = 0x00,
+
+    Slave = 0x01,
 }
 
-static CONTROLLERS: AtaMasterControllerTable<16> = AtaMasterControllerTable::new();
-
-impl AtaMasterController {
-    /// Creates a new [AtaMasterController].
-    pub fn new(primary: AtaController, secondary: AtaController) -> Self {
+const impl AtaController {
+    /// Default values for the [AtaController], dependent on whether it is
+    /// a primary or secondary ATA controller within the IDE controller.
+    pub fn default(primary: bool) -> Self {
         Self {
-            primary,
-            secondary,
-            null: false,
+            drives: [None; 2],
+            ports: AtaDrivePorts::default(primary),
+            active: AtaDriveKind::Master,
         }
     }
+}
 
-    /// Set if the controller was constructed using [AtaMasterController::default]; otherwise,
-    /// it contains realistic and sane values and is accessible regularly.
+impl AtaController {
+    /// Constructs a new [AtaController].
     ///
-    /// If set, you should not attempt to read from this controller, but instead
-    /// overwrite it with a sane value created by [AtaMasterController::new].
-    pub fn is_null(&self) -> bool {
-        self.null
-    }
-}
+    /// This function guarantees the provided ATA controller is at a standardised
+    /// state:
+    /// - The active drive is set to the [Master](AtaDriveKind::Master).
+    pub fn new(ports: AtaDrivePorts) -> Self {
+        let mut controller = Self {
+            drives: [None; 2],
+            ports,
+            active: AtaDriveKind::Master,
+        };
 
-const impl Default for AtaMasterController {
-    fn default() -> Self {
-        Self {
-            primary: AtaController::default(true),
-            secondary: AtaController::default(false),
-            null: true,
+        let mut writer = SerialWriter;
+
+        // Software reset controller
+        let _ = AtaCommandReset::execute(&mut controller, ());
+
+        // query both drives
+        for i in (0..2).rev() {
+            let kind = AtaDriveKind::try_from(i).unwrap();
+            let _ = AtaCommandDriveSelect::execute(&mut controller, kind); // infalliable
+            let _ = write!(
+                writer,
+                "[ATA] Attempting to query the '{}' drive on an ATA controller.\n",
+                kind
+            );
+
+            let result = match AtaCommandIdentify::execute(&mut controller, ()) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = write!(
+                        writer,
+                        "[ATA] An error occurred while attempting to query the '{kind}' drive on an ATA controller:\n{e}"
+                    );
+                    continue;
+                }
+            };
+
+            controller.drives[i as usize] = Some(result.0);
+
+            let _ = write!(
+                writer,
+                "[ATA] Successfully queried the '{}' drive on an ATA controller!\n",
+                kind
+            );
+
+            let _ = write!(writer, "[ATA] Drive dump: {}", result.0);
         }
-    }
-}
 
-impl<const N: usize> AtaMasterControllerTable<N> {
-    /// Creates a new [AtaMasterControllerTable] of length `N`, with all entries being null.
-    pub const fn new() -> Self {
-        Self {
-            entries: UnsafeCell::new([AtaMasterController::default(); N]),
-            cursor: Cell::new(0),
-        }
+        // drive should be Master at this stage
+
+        controller
     }
 
-    /// Appends a new [AtaMasterController] to this list and increments the cursor.
+    /// Executes the `DRIVE SELECT` command for this controller.
     ///
-    /// # Panics
-    /// This panics when the cursor overruns the bounds of the list.
-    pub fn append(&self, entry: AtaMasterController) {
-        let cursor = self.cursor.get();
-        assert!(
-            cursor < N,
-            "ATA controller table cursor has overflown the bounds of its list"
-        );
-
-        // SAFETY: no more than 1 thread is accessible, therefore the modifications in this
-        // unsafe block are safe in this regard. the assertion above means the maximum cursor
-        // value is 16, and the platform is always 32-bit, so this is perfectly safe regardless.
-        unsafe {
-            let controller = self.entries.get() as *mut AtaMasterController;
-            controller.add(cursor).write(entry);
+    /// This will not execute the command *if* the target drive is
+    /// equivalent to the drive already selected.
+    pub fn drive_select(&mut self, drive: AtaDriveKind) {
+        // if the drive is equivalent to the currently selected drive, then
+        // return and do nothing
+        if drive == self.active {
+            return;
         }
 
-        self.cursor.set(cursor + 1);
-    }
-
-    /// Retrieves a pointer to the controller present at `index` of this list.
-    ///
-    /// If the read controller is null, [None] is provided; otherwise, the
-    /// [AtaMasterController] present is.
-    pub fn read(&self, index: usize) -> Option<&AtaMasterController> {
-        assert!(
-            index < N,
-            "index {} is out of bounds for list of length {}",
-            index,
-            N
-        );
-
-        // SAFETY: this is sound because non-null entries cannot be overwritten,
-        // and null entries returrn `None`, meaning no reference is ever made to
-        // an entry that can be overwritten.
-        unsafe {
-            let table = self.entries.get();
-            let controller = &(*table)[index];
-            controller.is_null().then_some(controller)
-        }
-    }
-
-    /// The number of supplied [AtaMasterControllers](AtaMasterController), determined by the
-    /// current value of `cursor`.
-    #[inline]
-    pub fn length(&self) -> usize {
-        self.cursor.get()
+        // update the active drive
+        let _ = AtaCommandDriveSelect::execute(self, drive); // send command to the ATA controller
+        self.active = drive; // update the active drive locally
     }
 }
 
-// This is a bootloader; it is impossible for another thread to access a global with this type
-// because the kernel is in charge of enabling multi-threaded capabilities.
-unsafe impl<const N: usize> Sync for AtaMasterControllerTable<N> {}
+const impl TryFrom<u8> for AtaDriveKind {
+    type Error = ();
 
-/// Publicly-facing alias of [append](AtaMasterControllerTable::append) for the ATA controller table.
-pub fn add_controller(controller: AtaMasterController) {
-    CONTROLLERS.append(controller);
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0x00 => Ok(Self::Master),
+            0x01 => Ok(Self::Slave),
+            _ => Err(()),
+        }
+    }
 }
 
-/// Provides a static, immutable reference to the ATA controller table.
-pub fn get_controllers() -> &'static AtaMasterControllerTable<16> {
-    &CONTROLLERS
+impl Display for AtaDriveKind {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Master => write!(f, "Master"),
+            Self::Slave => write!(f, "Slave"),
+        }
+    }
 }

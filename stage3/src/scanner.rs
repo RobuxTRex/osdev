@@ -117,6 +117,18 @@ impl<'a> Scanner<'a> {
     {
         self.read_buffer::<N>().map(|b| T::from_sized_le(b))
     }
+
+    /// Skips `N` words by adding `N*2` to the cursor.
+    #[inline]
+    pub fn skip_words<const N: usize>(&mut self) {
+        self.position += N * 2;
+    }
+
+    /// Skips `N` bytes by adding `N` to the cursor.
+    #[inline]
+    pub fn skip<const N: usize>(&mut self) {
+        self.position += N;
+    }
 }
 
 // Implement the ScannerRead trait for static-sized types
