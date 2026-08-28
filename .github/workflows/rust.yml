@@ -1,0 +1,85 @@
+name: Rust Checks
+
+# TODO(sulphur): probably make a separate CI with `make build` and potentially a `make test` that
+#       fails if the bootloader exists w/o printing 'BOOT OK' or something?
+# TODO(sulphur): add tests too
+
+on:
+  pull_request:
+  push:
+    # we explicitly want to include branches for CI changes
+    branches: [ "main", "ci/*" ]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  STAGE3_DIRECTORY: stage3
+  TOOLCHAIN: nightly-2026-08-14-x86_64-unknown-linux-gnu
+
+jobs:
+  fmt:
+    name: Formatting
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain
+        run: |
+          cd ${{ env.STAGE3_DIRECTORY }}
+          rustup toolchain install nightly --profile minimal
+          rustup component add --toolchain ${{ env.TOOLCHAIN }} rustfmt
+
+      - name: Execute
+        run: cd ${{ env.STAGE3_DIRECTORY }} && cargo fmt --all -- --check
+  
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain
+        run: |
+          cd ${{ env.STAGE3_DIRECTORY }}
+          rustup toolchain install nightly --profile minimal
+          rustup component add --toolchain ${{ env.TOOLCHAIN }} clippy
+          rustup component add --toolchain ${{ env.TOOLCHAIN }} rust-src
+
+      - name: Execute
+        run: cd ${{ env.STAGE3_DIRECTORY }} && cargo clippy --all-targets --all-features -- #-D warnings enable after code cleanup
+  
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Toolchain
+        run: |
+          cd ${{ env.STAGE3_DIRECTORY }}
+          rustup toolchain install nightly --profile minimal
+          rustup component add --toolchain ${{ env.TOOLCHAIN }} rust-src
+
+      - name: Execute
+        run: cd ${{ env.STAGE3_DIRECTORY }} && cargo check --all-targets --all-features
+
+  dependency-policy:
+    name: Dependency Policy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        
+      - name: Execute
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: ./${{ env.STAGE3_DIRECTORY }}/Cargo.toml
