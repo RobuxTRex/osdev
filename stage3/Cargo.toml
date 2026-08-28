@@ -9,4 +9,11 @@ lto = true
 opt-level = "s" # optimize for size
 codegen-units = 1
 
+[[bin]]
+name = "stage3"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false
+
 [dependencies]
