@@ -1,4 +1,4 @@
-.PHONY: run build assemble compile link image clean
+.PHONY: run build assemble compile link image clean mbr_signature
 
 # === Constants ===
 HDD_IMAGE := images/hdd.img
@@ -77,7 +77,7 @@ endif
 
 # === Targets ===
 all: clean image build run
-build: assemble compile link
+build: assemble compile link mbr_signature
 
 run:
 	$(RUN_COMMAND) \
@@ -110,6 +110,10 @@ clean:
 	rm -rf $(TARGET_DIR)
 	@if [ $(INCLUDE_CARGO) -eq 1 ]; then cd $(STAGE3_DIR) && cargo clean; fi
 	@if [ $(INCLUDE_IMAGES) -eq 1 ]; then rm -rf $(IMAGE_DIR); fi
+
+# NOTE: 0x1B8 -> 440
+mbr_signature:
+	dd if=/dev/urandom of=target/os.img bs=1 seek=440 count=4 conv=notrunc
 
 $(HDD_IMAGE):
 	@mkdir -p $(IMAGE_DIR)

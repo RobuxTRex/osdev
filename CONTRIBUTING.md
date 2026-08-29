@@ -79,3 +79,9 @@ Creates a new raw `os.img` file with a size of 1.44MiB, and continues to write a
 ```sh
 make link
 ```
+
+####
+Writes 4 random bytes to `0x1B8`->`0x1BB` in the built `os.img` file, acting as a MBR signature to the bootloader:
+```sh
+make mbr_signature
+```
