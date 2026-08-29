@@ -44,7 +44,7 @@ where
 }
 
 /// Converts a [u32] into a [FixedString] of length `10` displaying the
-/// value in little-endian hexadecimal, prepended with the hexadecimal
+/// value in big-endian hexadecimal, prepended with the hexadecimal
 /// `0x` signature.
 pub fn convert_hex<T: UnsignedNativeInteger>(
     value: T,
@@ -54,9 +54,11 @@ pub fn convert_hex<T: UnsignedNativeInteger>(
 
     // iterate through each byte in the value.
     let value: usize = value.as_usize(); // convert to a usize to stop rust from complaining
-    for byte in 0..((T::SIZE * 2) as usize) {
-        let index = (value >> (byte * 4)) & 0xF;
-        buffer[byte + 2] = HEX[index as usize];
+    let nibbles = (T::SIZE * 2) as usize;
+    for i in 0..nibbles {
+        let shift = (nibbles - 1 - i) * 4;
+        let index = (value >> shift) & 0xF;
+        buffer[i + 2] = HEX[index as usize];
     }
 
     buffer.into()
