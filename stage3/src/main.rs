@@ -59,6 +59,13 @@ pub extern "C" fn _start() -> ! {
     // write the boot info!!
     let _ = write!(writer, "{}", bootinfo);
 
+    // aaaand the MBR signature
+    let _ = write!(
+        writer,
+        "Boot Drive MBR Signature = {}\n",
+        convert_hex(bootinfo.mbr_signature)
+    );
+
     // initialize the IDT
     unsafe {
         // SAFETY: this mutable reference is safe because (a) nothing else will

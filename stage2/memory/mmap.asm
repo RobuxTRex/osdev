@@ -5,7 +5,7 @@ section .text
 
 %include "log.asm"
 
-%define MMAP_BUFFER 0x30000
+%define MMAP_BUFFER 0x3000
 %define MMAP_MAX_ENTRIES 96
 %define MMAP_ENTRY_SIZE 24      ; ACPI 3.0 extended entry size
 

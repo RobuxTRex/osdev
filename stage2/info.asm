@@ -22,6 +22,7 @@ struc BootInfo
     .cpuid_ext_feat_edx resd 1  ; CPUID extended leaf, EDX register; 0 if unsupported
     .cpuid_ext_feat_ecx resd 1  ; CPUID extended leaf, ECX register; 0 if unsupported
     .mmap_buffer_addr   resd 1  ; the physical address of the memory map
+    .mbr_signature      resd 1  ; the boot drive MBR signature at 0x1B8 (DWORD), [mbr_signature]
     .mmap_count         resb 1  ; the amount of entries present in the memory map
     .mmap_source        resb 1  ; the source of the memory map; 00b means INT 15h, E820h (the most reliable), 01b means INT 15h, E801h (unreliable), 10b means INT 15h, 88h (unreliable; 16MB limit)
     .cpuid              resb 1  ; whether CPUID is supported or not; 0 if unsupported
@@ -122,6 +123,9 @@ populate_bootinfo:
 
     ; set boot drive
     cbyte   boot_drive, boot_info + BootInfo.boot_drive
+
+    ; set MBR signature
+    cdword  mbr_signature, boot_info + BootInfo.mbr_signature
 
     ; set MSRs
     cbyte   msr_supported, boot_info + BootInfo.msrs

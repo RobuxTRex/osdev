@@ -39,10 +39,13 @@ main:
     call    init_serial
 
     ; print initialization string
-    oprint   init_message, init_message_len
+    oprint  init_message, init_message_len
 
     ; setup and configure machine features
     call    setup_features
+
+    ; load and store MBR signature from disk
+    call    load_mbr
 
     ; read stage 3 from disk
     call    load_stage3

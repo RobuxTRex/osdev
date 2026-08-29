@@ -412,7 +412,7 @@ load_stage3:
 .lba:
     oserialstr  .lba_str
 
-    call        load_lba_stage3     ; call the LBA load routine
+    call        load_disk_stage3_lba ; call the LBA load routine
     jc          .lba_failure        ; if an error has occurred, jump to the failure subroutine 
     jmp         .done               ; if we're all good, let's continue!
 .lba_failure:
@@ -433,7 +433,7 @@ load_stage3:
 .chs:
     oserialstr  .chs_str
 
-    call        load_chs_stage3     ; call the CHS load routine
+    call        load_disk_stage3_chs ; call the CHS load routine
     jc          .chs_failure        ; if an error has occurred, jump to the failure subroutine
     jmp         .done               ; if we're all good, let's continue!!
 .chs_failure:
