@@ -40,7 +40,7 @@ where
     let hex = convert_hex(value);
 
     let mut writer = SerialWriter;
-    write!(writer, "{}", hex.as_str())
+    write!(writer, "{}\n", hex.as_str())
 }
 
 /// Converts a [u32] into a [FixedString] of length `10` displaying the
