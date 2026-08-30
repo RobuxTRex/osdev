@@ -1,1 +1,1 @@
-[] Move the unnecessary PCI logic in the stage3 crate to the kernel PCI drivers once the bootloader is complete and unused fields purged.
+- [ ] Move the unnecessary PCI logic in the stage3 crate to the kernel PCI drivers once the bootloader is complete and unused fields purged.
