@@ -1,7 +1,12 @@
 use core::fmt::{Display, Write};
 
 use crate::{
-    io::{drive::ata::drive::AtaDriveDmaMultiwordMode::Undefined, serial::SerialWriter},
+    io::{
+        drive::ata::{
+            addressing::AtaDriveAddressingMode, drive::AtaDriveDmaMultiwordMode::Undefined,
+        },
+        serial::SerialWriter,
+    },
     scanner::Scanner,
 };
 
@@ -62,17 +67,6 @@ pub struct AtaDrive {
     /// This will be set to [None] if the PIO data fields
     /// are invalid.
     pub pio: Option<AtaDrivePio>,
-}
-
-/// The mode of addressing an ATA drive supports.
-#[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
-pub enum AtaDriveAddressingMode {
-    /// The drive supports up to legacy CHS addressing.
-    Chs,
-
-    /// The drive supports up to LBA28/48 addresing.
-    Lba,
 }
 
 /// Describes DMA support for an ATA drive and the current DMA state
