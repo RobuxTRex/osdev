@@ -75,7 +75,7 @@ impl AtaCommand for AtaCommandIdentify {
 
     type Params = ();
 
-    fn execute(controller: &mut AtaController, _: Self::Params) -> AtaCommandResult<Self> {
+    unsafe fn execute(controller: &mut AtaController, _: Self::Params) -> AtaCommandResult<Self> {
         // zero all applicable ports to make the result unambiguous
         let base = controller.ports.base;
         outb!(base + 2, 0x00u8); // sector count

@@ -13,7 +13,7 @@ impl AtaCommand for AtaCommandReset {
 
     type Params = ();
 
-    fn execute(controller: &mut AtaController, _: Self::Params) -> AtaCommandResult<Self> {
+    unsafe fn execute(controller: &mut AtaController, _: Self::Params) -> AtaCommandResult<Self> {
         // software reset
         outb!(controller.ports.control + Self::PORT, 0x04u8); // set SRST
         // poll briefly

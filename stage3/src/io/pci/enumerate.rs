@@ -118,8 +118,8 @@ fn process_device(header: GenericPciHeader) {
         (AtaDrivePorts::default(true), AtaDrivePorts::default(false))
     };
 
-    let primary = AtaController::new(ports.0);
-    let secondary = AtaController::new(ports.1);
+    let primary = unsafe { AtaController::new(ports.0) };
+    let secondary = unsafe { AtaController::new(ports.1) };
 
     // construct a master controller instance with the two controllers
     let master = AtaMasterController::new(primary, secondary);

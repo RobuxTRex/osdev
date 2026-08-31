@@ -32,7 +32,10 @@ pub const trait AtaCommand {
     /// with multiple fields.
     type Params;
 
-    fn execute(controller: &mut AtaController, params: Self::Params) -> AtaCommandResult<Self>
+    unsafe fn execute(
+        controller: &mut AtaController,
+        params: Self::Params,
+    ) -> AtaCommandResult<Self>
     where
         Self: Sized;
 }
