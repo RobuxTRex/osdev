@@ -76,7 +76,7 @@ impl AtaController {
             ports,
             active: AtaDriveKind::Master,
         };
-        
+
         // Software reset controller
         let _ = AtaCommandReset::execute(&mut controller, ());
 
@@ -104,13 +104,13 @@ impl AtaController {
     }
 
     /// Executes the `IDENTIFY` command for each drive on this controller.
-    /// 
+    ///
     /// This will supply the `drives` field upon completion.
     /// The currently selected drive will be changed to [Master](AtaDriveKind::Master).
     // TODO(sulphur): clean this up
     pub fn identify(&mut self) {
         let mut writer = SerialWriter;
-        
+
         // execute for the slave drive first
         // we are identifying in reverse order to leave the master drive selected
         self.drive_select(AtaDriveKind::Slave);
@@ -121,7 +121,7 @@ impl AtaController {
                 None
             }
         };
-        
+
         // execute for the slave drive next
         self.drive_select(AtaDriveKind::Master);
         let master = match AtaCommandIdentify::execute(self, ()) {
@@ -133,10 +133,7 @@ impl AtaController {
         };
 
         // set the drives in the controller
-        self.drives = [
-            slave,
-            master,
-        ];
+        self.drives = [slave, master];
     }
 }
 

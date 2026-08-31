@@ -2,13 +2,11 @@ use core::fmt::Display;
 
 use crate::{
     inb, inw,
-    io::{
-        drive::ata::{
-            commands::{AtaCommandError, AtaCommandResult},
-            controller::AtaController,
-            drive::AtaDrive,
-            poll::{poll_bsy, poll_drq},
-        }
+    io::drive::ata::{
+        commands::{AtaCommandError, AtaCommandResult},
+        controller::AtaController,
+        drive::AtaDrive,
+        poll::{poll_bsy, poll_drq},
     },
     outb,
 };
