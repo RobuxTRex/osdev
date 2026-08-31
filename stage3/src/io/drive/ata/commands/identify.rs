@@ -8,8 +8,7 @@ use crate::{
             controller::AtaController,
             drive::AtaDrive,
             poll::{poll_bsy, poll_drq},
-        },
-        serial::SerialWriter,
+        }
     },
     outb,
 };
@@ -88,8 +87,6 @@ impl AtaCommand for AtaCommandIdentify {
 
         // send the IDENTIFY command
         outb!(base + 7, 0xECu8);
-
-        let mut writer = SerialWriter;
 
         // validate the result of the command
         let status = inb!(base + 7);

@@ -76,45 +76,13 @@ impl AtaController {
             ports,
             active: AtaDriveKind::Master,
         };
-
-        let mut writer = SerialWriter;
-
+        
         // Software reset controller
         let _ = AtaCommandReset::execute(&mut controller, ());
 
-        // query both drives
-        for i in (0..2).rev() {
-            let kind = AtaDriveKind::try_from(i).unwrap();
-            let _ = AtaCommandDriveSelect::execute(&mut controller, kind); // infalliable
-            let _ = write!(
-                writer,
-                "[ATA] Attempting to query the '{}' drive on an ATA controller.\n",
-                kind
-            );
-
-            let result = match AtaCommandIdentify::execute(&mut controller, ()) {
-                Ok(r) => r,
-                Err(e) => {
-                    let _ = write!(
-                        writer,
-                        "[ATA] An error occurred while attempting to query the '{kind}' drive on an ATA controller:\n{e}"
-                    );
-                    continue;
-                }
-            };
-
-            controller.drives[i as usize] = Some(result.0);
-
-            let _ = write!(
-                writer,
-                "[ATA] Successfully queried the '{}' drive on an ATA controller!\n",
-                kind
-            );
-
-            let _ = write!(writer, "[ATA] Drive dump: {}", result.0);
-        }
-
-        // drive should be Master at this stage
+        // IDENTIFY command on both drives
+        // this leaves the active drive kind as master
+        controller.identify();
 
         controller
     }
@@ -133,6 +101,42 @@ impl AtaController {
         // update the active drive
         let _ = AtaCommandDriveSelect::execute(self, drive); // send command to the ATA controller
         self.active = drive; // update the active drive locally
+    }
+
+    /// Executes the `IDENTIFY` command for each drive on this controller.
+    /// 
+    /// This will supply the `drives` field upon completion.
+    /// The currently selected drive will be changed to [Master](AtaDriveKind::Master).
+    // TODO(sulphur): clean this up
+    pub fn identify(&mut self) {
+        let mut writer = SerialWriter;
+        
+        // execute for the slave drive first
+        // we are identifying in reverse order to leave the master drive selected
+        self.drive_select(AtaDriveKind::Slave);
+        let slave = match AtaCommandIdentify::execute(self, ()) {
+            Ok(d) => Some(d.0),
+            Err(e) => {
+                let _ = writeln!(writer, "[ATA] Unable to identify drive: {}", e);
+                None
+            }
+        };
+        
+        // execute for the slave drive next
+        self.drive_select(AtaDriveKind::Master);
+        let master = match AtaCommandIdentify::execute(self, ()) {
+            Ok(d) => Some(d.0),
+            Err(e) => {
+                let _ = writeln!(writer, "[ATA] Unable to identify drive: {}", e);
+                None
+            }
+        };
+
+        // set the drives in the controller
+        self.drives = [
+            slave,
+            master,
+        ];
     }
 }
 
