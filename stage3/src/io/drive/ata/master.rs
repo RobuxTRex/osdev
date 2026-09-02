@@ -1,4 +1,4 @@
-use core::cell::{Cell, UnsafeCell};
+use core::{cell::{Cell, UnsafeCell}, fmt::Debug};
 
 use crate::io::drive::ata::controller::AtaController;
 
@@ -7,7 +7,7 @@ use crate::io::drive::ata::controller::AtaController;
 /// Within this controller, dubbed a `Master` controller, there are two
 /// [ATA Controllers](AtaController) present, each containing up to two
 /// drives, a `Master` and `Slave` respectively.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaMasterController {
     /// The primary ATA controller present on this master.
     pub primary: AtaController,
@@ -26,6 +26,7 @@ pub struct AtaMasterController {
     null: bool,
 }
 
+#[derive(Debug)]
 pub struct AtaMasterControllerTable<const N: usize> {
     entries: UnsafeCell<[AtaMasterController; N]>,
     cursor: Cell<usize>,
@@ -112,7 +113,8 @@ impl<const N: usize> AtaMasterControllerTable<N> {
         unsafe {
             let table = self.entries.get();
             let controller = &(*table)[index];
-            controller.is_null().then_some(controller)
+            // Oh my god
+            (!controller.is_null()).then_some(controller)
         }
     }
 
