@@ -8,7 +8,7 @@ pub const ATA_SECONDARY_BASE: u16 = 0x170;
 pub const ATA_SECONDARY_CONTROL: u16 = 0x376;
 
 /// The base and control I/O ports used to access a drive.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDrivePorts {
     /// The base port used to address this drive.
     pub base: u16,

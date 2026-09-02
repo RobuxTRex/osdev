@@ -27,7 +27,7 @@ use crate::{
     info::BootInfo,
     int::{build_idt, idt::IDT},
     io::{
-        drive::ata::master,
+        drive::{ata::master, mbr},
         pci,
         serial::{SerialWriter, convert_hex},
     },
@@ -58,13 +58,6 @@ pub extern "C" fn _start() -> ! {
 
     // write the boot info!!
     let _ = write!(writer, "{}", bootinfo);
-
-    // aaaand the MBR signature
-    let _ = write!(
-        writer,
-        "Boot Drive MBR Signature = {}\n",
-        convert_hex(bootinfo.mbr_signature)
-    );
 
     // initialize the IDT
     unsafe {
@@ -97,15 +90,72 @@ pub extern "C" fn _start() -> ! {
     // enumerate PCI devices and address ATA controllers
     pci::start_enumeration();
 
-    // check the result
-    let drives = master::get_controllers();
-    let length = drives.length();
+    // get MBR from each drive
+    let master_table = master::get_controllers();
 
+    let _ = writeln!(
+        writer,
+        "[ATA] Successfully probed {} ATA master controller device(s)!",
+        master_table.length()
+    );
+
+    // iterate through master controllers
+    let (mut boot_controller, mut boot_drive) = (None, None);
+    for m in 0..master_table.length() {
+        let master = master_table
+            .read(m)
+            .expect("inaccurate ATA controller table length");
+
+        // iterate through both controllers on this master
+        for c in 0..2 {
+            // 0 -> primary, 1 -> secondary
+            let mut controller = if c == 0 {
+                master.primary
+            } else {
+                master.secondary
+            };
+
+            // iterate through drives on this controller
+            for d in 0..2 {
+                let kind = d.try_into().expect("unreachable");
+
+                // check whether the signatures match
+                // if so, this is the boot drive, and the kernel is present here
+                let is_boot = mbr::read_mbr(&mut controller, kind, bootinfo.mbr_signature);
+
+                // we have a match!
+                if is_boot {
+                    boot_controller = Some(controller);
+                    boot_drive = Some(kind);
+
+                    break;
+                }
+            }
+
+            // stop probing if we found it already
+            if boot_controller.is_some() || boot_drive.is_some() {
+                break;
+            }
+        }
+
+        // stop probing if we found it already
+        if boot_controller.is_some() || boot_drive.is_some() {
+            break;
+        }
+    }
+
+    // aaaand the MBR signature
     let _ = write!(
         writer,
-        "[ATA] Successfully probed {} ATA controller PCI device(s)!\n",
-        length
+        "Boot Drive MBR Signature = {}\n",
+        convert_hex(bootinfo.mbr_signature)
     );
+
+    if boot_controller.is_none() || boot_drive.is_none() {
+        panic!("Unable to determine the boot drive from the MBR signature!");
+    }
+
+    let _ = writeln!(writer, "[ATA] Determined the boot drive successfully!");
 
     // hang
     loop {

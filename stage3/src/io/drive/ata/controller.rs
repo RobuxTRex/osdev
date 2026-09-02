@@ -2,7 +2,11 @@ use core::fmt::{Display, Write};
 
 use crate::io::{
     drive::ata::{
-        commands::{AtaCommand, AtaCommandDriveSelect, AtaCommandIdentify, AtaCommandReset},
+        addressing::AtaDriveLbaAddress,
+        commands::{
+            AtaCommand, AtaCommandDriveSelect, AtaCommandError, AtaCommandIdentify, AtaCommandRead,
+            AtaCommandReadParams, AtaCommandReset, AtaCommandResult,
+        },
         drive::AtaDrive,
         port::AtaDrivePorts,
     },
@@ -17,7 +21,7 @@ use crate::io::{
 /// four drives.
 ///
 /// Only one drive may be active at a time on an ATA controller.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaController {
     /// The drives present on this controller.
     ///
@@ -44,7 +48,7 @@ pub struct AtaController {
 /// with their names being conventially [Master](AtaDriveKind::Master) and
 /// [Slave](AtaDriveKind::Slave) respectively.
 #[derive_const(Default, PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum AtaDriveKind {
     #[default]
     Master = 0x00,
@@ -139,7 +143,39 @@ impl AtaController {
         };
 
         // set the drives in the controller
-        self.drives = [slave, master];
+        self.drives = [master, slave];
+    }
+
+    /// Executes the `READ` command for a specific drive on this controller.
+    pub unsafe fn read(
+        &mut self,
+        drive: AtaDriveKind,
+        address: AtaDriveLbaAddress,
+        result: *mut u16,
+        amount: u8,
+    ) -> AtaCommandResult<AtaCommandRead> {
+        // select drive
+        unsafe { self.drive_select(drive) };
+
+        // retrieve the selected drive
+        let selected = self.map(drive).ok_or(AtaCommandError::NoDrivePresent)?;
+
+        // construct read params
+        let params = AtaCommandReadParams {
+            address,
+            geometry: selected.geometry,
+            data: result,
+            amount,
+        };
+
+        // execute command and return result
+        unsafe { AtaCommandRead::execute(self, params) }
+    }
+
+    /// Maps an [AtaDriveKind] to the appropriate drive on this controller,
+    /// if any.
+    fn map(&self, drive: AtaDriveKind) -> Option<AtaDrive> {
+        self.drives[drive as usize]
     }
 }
 

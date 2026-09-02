@@ -40,7 +40,7 @@ where
 
 /// Describes an ATA drive present on an ATA controller, with the
 /// features it supports and its current state.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDrive {
     /// Whether the drive supports exclusively legacy CHS addressing, or
     /// modern LBA28+ addressing.
@@ -71,7 +71,7 @@ pub struct AtaDrive {
 
 /// Describes DMA support for an ATA drive and the current DMA state
 /// of the device.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDriveDma {
     /// Feature levels of Multiword DMA on this drive.
     pub multiword: AtaDriveDmaFeature<AtaDriveDmaMultiwordMode>,
@@ -85,7 +85,7 @@ pub struct AtaDriveDma {
 
 /// Describes the support mode level, and currently selected mode, of an
 /// ATA drive.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDriveDmaFeature<T>
 where
     T: AtaDriveDmaFeatureImplementation,
@@ -99,7 +99,7 @@ where
 
 /// The mode of multiword DMA supported/selected by this ATA drive.
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum AtaDriveDmaMultiwordMode {
     /// Multiword DMA mode 0.
     Dma0 = 0x00,
@@ -116,7 +116,7 @@ pub enum AtaDriveDmaMultiwordMode {
 
 /// Describes DMA support for an ATA drive and the current DMA state
 /// of the device.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDriveDrq {
     /// Maximum sectors allowed per DRQ block.
     pub max_spb: u8,
@@ -127,7 +127,7 @@ pub struct AtaDriveDrq {
 
 /// The mode of ultra DMA supported/selected by this ATA drive.
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum AtaDriveDmaUltraMode {
     /// Ultra DMA mode 0.
     Dma0 = 0x00,
@@ -158,7 +158,7 @@ pub enum AtaDriveDmaUltraMode {
 /// is supported, the [CHS geometry](AtaDriveGeometry::Chs) value will be
 /// supplied with all appropriate values. Likewise, if LBA is supported,
 /// only the [LBA metadata](AtaDriveGeometry::Lba) value will be supplied.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum AtaDriveGeometry {
     Chs(AtaDriveGeometryChs),
     Lba(AtaDriveMetadataLba),
@@ -168,7 +168,7 @@ pub enum AtaDriveGeometry {
 ///
 /// This should only ever be used when absolutely no LBA is supported,
 /// which is rare but possible for legacy systems post-1990.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDriveGeometryChs {
     /// Number of cylinders present.
     pub cylinders: u16,
@@ -184,7 +184,7 @@ pub struct AtaDriveGeometryChs {
 ///
 /// This assumes and exclusively utilises LBA28, even when LBA48 is
 /// supported by the drive.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDriveMetadataLba {
     /// Number of addressable logical sectors.
     pub sectors: u32,
@@ -195,7 +195,7 @@ pub struct AtaDriveMetadataLba {
 
 /// Describes PIO support for an ATA drive and PIO cycle
 /// durations.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct AtaDrivePio {
     /// The maximum PIO level/mode supported by this device.
     pub supported: AtaDrivePioMode,
@@ -216,7 +216,7 @@ pub struct AtaDrivePio {
 
 /// The mode of PIO supported/selected by this ATA drive.
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum AtaDrivePioMode {
     /// PIO mode 2 or less.
     Pio2OrLess,
@@ -229,7 +229,7 @@ pub enum AtaDrivePioMode {
 }
 
 impl AtaDrive {
-    pub fn read(data: [u8; 512]) -> Option<AtaDrive> {
+    pub fn new(data: [u8; 512]) -> Option<AtaDrive> {
         // construct a new scanner
         // note that all unwraps present are 100% safe because the data array is fixed-sized
         let mut scanner = Scanner::new(&data);

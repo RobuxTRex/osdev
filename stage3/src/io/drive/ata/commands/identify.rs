@@ -18,12 +18,6 @@ pub struct AtaCommandIdentify(pub AtaDrive);
 #[derive_const(PartialEq, Eq)]
 #[derive(Clone, Copy)]
 pub enum AtaCommandIdentifyError {
-    /// No drive was found.
-    ///
-    /// This is determined by the IDENTIFY command providing `0x00` in
-    /// the offset `0x07` port.
-    NoDrivePresent,
-
     /// The drive supports an unimplemented standard, as defined by
     /// [AtaDriveStandard].
     ///
@@ -90,7 +84,7 @@ impl AtaCommand for AtaCommandIdentify {
         let status = inb!(base + 7);
         // if status == 0, there is no drive on this channel
         if status == 0x00 {
-            return Err(AtaCommandIdentifyError::NoDrivePresent.into());
+            return Err(AtaCommandError::NoDrivePresent);
         }
 
         // poll for BSY clear
@@ -142,7 +136,7 @@ impl AtaCommand for AtaCommandIdentify {
         // construct a new drive based on the data we just gathered!
         // this read function will scan the data for us and construct an instance from it.
         // None will be returned if something goes wrong; we can just map that into an error + propagate
-        let drive = AtaDrive::read(data).ok_or(AtaCommandIdentifyError::MalformedData)?;
+        let drive = AtaDrive::new(data).ok_or(AtaCommandIdentifyError::MalformedData)?;
 
         Ok(AtaCommandIdentify(drive))
     }
@@ -168,7 +162,6 @@ impl Display for AtaCommandIdentifyError {
                 f,
                 "[ATA] The data provided by the IDENTIFY command was malformed, or othewise not what we expected.\n"
             ),
-            Self::NoDrivePresent => write!(f, "[ATA] No device is present at this location.\n"),
             Self::UnimplementedDeviceStandard(s) => write!(
                 f,
                 "[ATA] An unrecognised device standard is implemented by this device: {s}\n"

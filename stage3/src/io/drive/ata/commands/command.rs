@@ -1,6 +1,9 @@
 use core::fmt::Display;
 
-use crate::io::drive::ata::{commands::AtaCommandIdentifyError, controller::AtaController};
+use crate::io::drive::ata::{
+    commands::{AtaCommandIdentifyError, AtaCommandReadError},
+    controller::AtaController,
+};
 
 pub type AtaCommandResult<T> = Result<T, AtaCommandError>;
 
@@ -42,7 +45,14 @@ pub const trait AtaCommand {
 
 pub enum AtaCommandError {
     Identify(AtaCommandIdentifyError),
+
+    Read(AtaCommandReadError),
+
+    /// No drive was found.
+    NoDrivePresent,
+
     Timeout,
+
     Unknown,
 }
 
@@ -50,8 +60,12 @@ impl Display for AtaCommandError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Identify(i) => i.fmt(f),
-            Self::Timeout => write!(f, "[ATA] A bit polling loop timed out.\n"),
-            Self::Unknown => write!(f, "[ATA] An unknown ATA command error occurred!\n"),
+            Self::Read(r) => r.fmt(f),
+            Self::NoDrivePresent => {
+                writeln!(f, "[ATA] There is no drive present at this location.")
+            }
+            Self::Timeout => writeln!(f, "[ATA] A bit polling loop timed out."),
+            Self::Unknown => writeln!(f, "[ATA] An unknown ATA command error occurred!"),
         }
     }
 }

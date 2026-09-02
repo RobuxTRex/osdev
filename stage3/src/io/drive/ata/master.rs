@@ -1,4 +1,7 @@
-use core::{cell::{Cell, UnsafeCell}, fmt::Debug};
+use core::{
+    cell::{Cell, UnsafeCell},
+    fmt::Debug,
+};
 
 use crate::io::drive::ata::controller::AtaController;
 
