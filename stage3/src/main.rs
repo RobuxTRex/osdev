@@ -1,5 +1,6 @@
 #![no_std]
 #![no_main]
+#![allow(incomplete_features)]
 #![feature(abi_x86_interrupt)]
 #![feature(const_cmp)]
 #![feature(const_convert)]
@@ -27,7 +28,7 @@ use crate::{
     info::BootInfo,
     int::{build_idt, idt::IDT},
     io::{
-        drive::{ata::master, mbr},
+        drive::{ata::master, mbr::MbrSector},
         pci,
         serial::{SerialWriter, convert_hex},
     },
@@ -119,9 +120,17 @@ pub extern "C" fn _start() -> ! {
             for d in 0..2 {
                 let kind = d.try_into().expect("unreachable");
 
+                // read the MBR sector
+                let mbr = MbrSector::new(&mut controller, kind);
+                // if it errored, simply skip
+                if mbr.is_err() {
+                    continue;
+                }
+                let mbr = mbr.unwrap();
+
                 // check whether the signatures match
                 // if so, this is the boot drive, and the kernel is present here
-                let is_boot = mbr::read_mbr(&mut controller, kind, bootinfo.mbr_signature);
+                let is_boot = mbr.signature_match(bootinfo.mbr_signature);
 
                 // we have a match!
                 if is_boot {
@@ -164,6 +173,8 @@ pub extern "C" fn _start() -> ! {
 }
 
 #[panic_handler]
+#[inline(never)]
+#[cold]
 fn panic(info: &PanicInfo) -> ! {
     let mut writer = SerialWriter;
     let _ = write!(writer, "[PANIC]: {}", info.message());

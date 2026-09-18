@@ -43,6 +43,7 @@ pub const trait AtaCommand {
         Self: Sized;
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum AtaCommandError {
     Identify(AtaCommandIdentifyError),
 

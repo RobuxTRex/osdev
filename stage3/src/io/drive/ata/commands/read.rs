@@ -26,7 +26,7 @@ pub struct AtaCommandRead(pub usize);
 
 // TODO: map errors to
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct AtaCommandReadError;
 
 pub struct AtaCommandReadParams {
@@ -119,7 +119,7 @@ impl AtaCommand for AtaCommandRead {
         );
 
         // and we're done
-        Ok(AtaCommandRead(amount as usize))
+        Ok(AtaCommandRead(words as usize))
     }
 }
 

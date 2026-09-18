@@ -16,7 +16,7 @@ use super::AtaCommand;
 pub struct AtaCommandIdentify(pub AtaDrive);
 
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub enum AtaCommandIdentifyError {
     /// The drive supports an unimplemented standard, as defined by
     /// [AtaDriveStandard].
@@ -46,7 +46,7 @@ pub enum AtaCommandIdentifyError {
 }
 
 #[derive_const(PartialEq, Eq)]
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub enum AtaDriveStandard {
     /// The drive is an ATAPI device.
     AtaPi,

@@ -147,6 +147,8 @@ impl AtaController {
     }
 
     /// Executes the `READ` command for a specific drive on this controller.
+    ///
+    /// This writes the result to a specified memory address, `address`.
     pub unsafe fn read(
         &mut self,
         drive: AtaDriveKind,
@@ -170,6 +172,50 @@ impl AtaController {
 
         // execute command and return result
         unsafe { AtaCommandRead::execute(self, params) }
+    }
+
+    /// Executes the `READ` command for a specific drive on this controller.
+    ///
+    /// This writes the first `N` bytes of the result to a stack-allocated `u8` buffer
+    /// (of size `N`), initially writing the sector size in bytes to the scrap memory
+    /// address provided.
+    ///
+    /// Note that, in the case that `read` > `N` is satisfied, the result will
+    /// be truncated to `N`. However the bytes written to `scrap` will *not*.
+    /// On the other hand, if the opposite is true (`N` > `read`), the remaining
+    /// bytes will be supplied as `0`.
+    ///
+    /// # Safety
+    /// This method will cause UB when the provided scrap buffer is sufficient in length
+    /// to contain the read result of this method. This means that, if `sector_size`
+    /// \> `buf_len` (in bytes), the memory range will be overrun (this method does not
+    /// against protect this), and may overwrite allocated memory.
+    ///
+    /// The buffer written to `scrap` may be discarded.
+    pub unsafe fn read_buffer<const N: usize>(
+        &mut self,
+        drive: AtaDriveKind,
+        address: AtaDriveLbaAddress,
+        scrap: *mut u16,
+        amount: u8,
+    ) -> AtaCommandResult<[u8; N]> {
+        // reads the bytes to the scrap address, returning the number of *words* read
+        // (and subsequently written).
+        let raw_read = unsafe { self.read(drive, address, scrap, amount)? };
+        let read = N.min(raw_read.0 * 2); // whichever is smaller: N or the read bytes (words * 2)
+
+        // construct buffer
+        let mut buf = [0u8; N];
+
+        // read from scrap address into buffer
+        unsafe {
+            let raw_buf = core::slice::from_raw_parts(scrap.cast::<u8>(), read);
+            // allocate because the buffer is discarded immediately after
+            // if this is not desired then `read` should be called instead.
+            buf.copy_from_slice(raw_buf);
+        }
+
+        Ok(buf)
     }
 
     /// Maps an [AtaDriveKind] to the appropriate drive on this controller,
