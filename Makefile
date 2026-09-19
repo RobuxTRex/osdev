@@ -19,6 +19,7 @@ PLATFORM := $(shell uname -s)
 BITS := 64
 ARCH := x86
 DEBUG := 0
+KVM := 0
 
 NO_CPUID := 0
 NO_DRIVE_EXTS := 0
@@ -54,11 +55,20 @@ ifeq ($(strip $(ARCH)),x86)
 	RUN_COMMAND := qemu-system-$(ARCH)_$(BITS)
 endif
 
-# whether the host should wait for GDB (debug)
+# extra run flags for QEMU
 RUN_FLAG :=
 
+# whether QEMU should be verbose
+# whether the host should wait for GDB (debug)
 ifeq ($(DEBUG),1)
 	RUN_FLAG += -S
+	RUN_FLAG += -d guest_errors
+endif
+
+# whether near-native execution is enabled
+
+ifeq ($(KVM),1)
+	RUN_FLAG += -enable-kvm
 endif
 
 # adds any extra drives IF present
