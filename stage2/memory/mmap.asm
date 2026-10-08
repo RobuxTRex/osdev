@@ -45,19 +45,24 @@ section .text
 detect_memory_map:
     push    ebx
     push    es
-    push    di
+    push    edi
 
-    xor     ebx, ebx                ; discard register; must start at 0
-    xor     edi, edi
-    mov     di, MMAP_BUFFER         ; ES:DI = dest. buffer
+    xor     ebx, ebx                ; discard register to ensure CF cmp is valid
+    mov     es, bx                  ; also set ES=0
+    mov     edi, MMAP_BUFFER        ; ES:EDI = dest. buffer
     mov     dword [mmap_entry_count], 0
 .e820_loop:
     mov     eax, 0xE820             ; E820 memory map BIOS function
     mov     edx, 0x534D4150         ; 'SMAP' signature required
     mov     ecx, MMAP_ENTRY_SIZE    ; copy expected entry size
-    int     0x15                    ; call 15h BIOS interrup
-    jc      .e820_failed            ; CF set = E820h unsupported entirely (legacy)
-
+    int     0x15                    ; call 15h BIOS interrupt
+    
+    ; if CF is set on the first call, it is unsupported
+    ; otherwise, this is the final entry.
+    cmp     ebx, 0                  ; BX = 0 means this is the first call
+    jne     .e820_continue          ; if BX != 0, regardless of whether CF is set or not, it's okay
+    jc      .e820_failed            ; if BX == 0 AND CF set, E820h is unsupported entirely (legacy system)
+.e820_continue:
     cmp     eax, 0x534D4150         ; BIOS must echo 'SMAP' back in EAX
     jne     .e820_failed            ; grrr stupid BIOS
 
@@ -67,11 +72,13 @@ detect_memory_map:
     ; if BIOS only returned 20 bytes, zero out the extended atrributes field
     cmp     ecx, 24                 ; check if the entry is 24 bytes
     jae     .entry_ok               ; it is!!
-    mov     dword [di + 20], 1      ; treat as valid entry..
+    mov     dword [edi + 20], 1     ; treat as valid entry..
 .entry_ok:
+    ; increment pointer and entry count
     inc     dword [mmap_entry_count]
-    add     di, MMAP_ENTRY_SIZE
+    add     edi, MMAP_ENTRY_SIZE
 .bad_entry:
+    ; confirm there are more entries to follow
     cmp     ebx, 0                  ; EBX = 0 means the BIOS signals this was the last remaining entry
     je      .done                   ; andd we're done :3
 
@@ -79,21 +86,24 @@ detect_memory_map:
     jae     .done                   ; buffer is full, so we should stop
 
     jmp     .e820_loop              ; continue ^^
+
 .done:
     cmp     dword [mmap_entry_count], 0
     je      .e820_failed            ; 0 entries means something went wrong
 
     clc
-    pop     di
+    pop     edi
     pop     es
     pop     ebx
     mov     [mmap_source], 0
     ret
+
 .e820_failed:
     mov     dword [mmap_entry_count], 0     ; reset just in case E820h wrote something already
     call    detect_memory_e801
     jnc     .done_fallback
     call    detect_memory_88
+
 .done_fallback:
     pop     di
     pop     es
@@ -141,6 +151,7 @@ write_mmap_entry:
 
     pop     edi                         ; restore EDI to comply with CC
     pop     ebx                         ; restore EBX to comply with CC
+
     ret
 
 ;
@@ -172,7 +183,6 @@ detect_memory_e801:
 
     owarn   e801_fallback_warn, e801_fallback_length
 
-    xor     ax, ax              ; discard AX value
     mov     ax, 0xE801          ; BIOS function E801h
     int     0x15                ; call interrupt
     jc      .failed             ; if CF is set we know it's unsupported immediately
@@ -214,11 +224,13 @@ detect_memory_e801:
 .failed:
     stc
 .done:
+    mov     dword [mmap_source], 1
+
     pop     edi
     pop     edx
     pop     ecx
     pop     ebx
-    mov     dword [mmap_source], 1
+
     ret
 
 ;
