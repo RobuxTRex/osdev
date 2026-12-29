@@ -1,0 +1,20 @@
+# Replaced with explicit target setting for now; issues: 
+# https://github.com/rust-lang/cargo/issues/10444 https://github.com/rust-lang/cargo/issues/11898
+# cargo-features = ["per-package-target"]
+
+[package]
+name = "boot-efi"
+version = "0.1.0"
+edition = "2024"
+# default-target = "efi-target.json"
+
+[dependencies]
+boot-common = { path = "../common" }
+
+[[bin]]
+name = "efi"
+path = "src/boot.rs"
+test = false
+doctest = true
+bench = false
+doc = false

@@ -1,0 +1,7 @@
+[workspace]
+resolver = "3"
+members = ["common", "efi", "i686"]
+
+# https://github.com/rust-lang/rust/issues/164018
+[profile.dev.package.compiler_builtins]
+opt-level = "s"

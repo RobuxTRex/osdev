@@ -1,0 +1,3 @@
+[toolchain]
+channel = "nightly-2026-12-25" # 1.103.0-nightly
+components = ["rust-src"]

@@ -1,0 +1,9 @@
+[unstable]
+build-std = ["core"]
+build-std-features = ["compiler-builtins-mem"]
+json-target-spec = true
+
+# https://github.com/rust-lang/cargo/issues/10444 https://github.com/rust-lang/cargo/issues/11898
+[alias]
+i686 = "build -p boot-i686 --target i686-target.json"
+efi = "build -p boot-efi --target efi-target.json"
