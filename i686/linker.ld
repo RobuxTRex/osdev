@@ -19,10 +19,14 @@ SECTIONS
     }
 
     /* Begin stage 2 - FOR NOW */
-    .text 0x8000 :
+    .text 0x8000 : ALIGN(4K)
     {
+        KEEP(*(.stage2))
         *(.text .text.*)
     }
+
+    /* Validate stage 2 entry point to avoid UB */
+    ASSERT(_init == 0x8000, "stage 2 entry offset must be 0x8000")
 
     .rodata : ALIGN(4K) {
         *(.rodata .rodata.*)

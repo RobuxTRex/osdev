@@ -7,7 +7,7 @@
   "features": "-mmx,-sse,-sse2,-sse3,-ssse3,-sse4.1,-sse4.2,-avx,-avx2,+soft-float",
   "linker": "rust-lld",
   "linker-flavor": "gnu-lld",
-  "llvm-target": "i686-unknown-none-elf",
+  "llvm-target": "i386-unknown-none-code16",
   "max-atomic-width": 32,
   "metadata": {
     "description": "i686-x86 BIOS baremetal",
